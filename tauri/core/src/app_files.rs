@@ -482,12 +482,15 @@ impl AppFileSearch<'_> {
         if keys.entitlements_exact.iter().any(|e| item_name == *e) {
             return Some(Found::Sure);
         }
-        if let Some(found_as) = keys.entitlements.iter().filter_map(|e| has(e)).min_by_key(|f| *f != Found::Sure) {
-            return Some(found_as);
+        // A program's name only held by the item is a guess: the bundle identifier, checked
+        // below, can still make it sure (com.hnc.Discord.plist holds "discord" and the identifier).
+        let by_program = keys.entitlements.iter().filter_map(|e| has(e)).min_by_key(|f| *f != Found::Sure);
+        if by_program == Some(Found::Sure) {
+            return by_program;
         }
         for condition in self.conditions {
             if keys.use_bundle_id && keys.bundle_id.contains(condition.bundle_id.as_str()) {
-                if condition.exclude.iter().any(|w| item_name.contains(w.as_str())) {
+                if by_program.is_none() && condition.exclude.iter().any(|w| item_name.contains(w.as_str())) {
                     return None;
                 }
                 if condition.include.iter().any(|w| item_name.contains(w.as_str())) {
@@ -496,10 +499,13 @@ impl AppFileSearch<'_> {
             }
         }
         if app.web_app {
-            return sure(contains(&keys.bundle_id));
+            return sure(contains(&keys.bundle_id)).or(by_program);
         }
         if (keys.use_bundle_id && contains(&keys.bundle_id)) || keys.base_bundle_id.as_deref().is_some_and(contains) {
             return Some(Found::Sure);
+        }
+        if by_program.is_some() {
+            return by_program;
         }
         let by_name = [Some(&keys.app_name), Some(&keys.bundle_file_name), Some(&keys.app_name_letters), keys.app_name_stripped.as_ref()]
             .into_iter()

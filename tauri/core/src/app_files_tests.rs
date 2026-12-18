@@ -469,3 +469,25 @@ fn a_part_of_the_name_is_a_guess_in_enhanced_but_the_name_itself_is_not() {
     assert!(found.paths.contains(&exact) && found.paths.contains(&longer), "{:?}", found.paths);
     assert_eq!(found.loose, [longer]);
 }
+
+/// A program of the app named in an item (Discord's "discord") is only a guess, but the item
+/// holding the bundle identifier too is the app's: com.hnc.Discord.plist stays selected.
+#[test]
+fn an_item_holding_the_bundle_identifier_is_sure_even_when_a_program_name_is_in_it() {
+    let home = Home::new("program");
+    let app = SearchedApp {
+        path: home.dir("Applications/Discord.app"),
+        bundle_identifier: "com.hnc.Discord".into(),
+        app_name: "Discord".into(),
+        entitlements: vec!["Discord Helper".into(), "discord".into()],
+        ..Default::default()
+    };
+    let prefs = home.file("Library/Preferences/com.hnc.Discord.plist");
+    let renderer = home.file("Library/Preferences/com.hnc.Discord.helper.Renderer.plist");
+    let storage = home.dir("Library/Application Support/com.discord.libdiscord.storage.discord");
+    let found = run(&home, &app, Sensitivity::Enhanced, &[]);
+    for path in [&prefs, &renderer, &storage] {
+        assert!(found.paths.contains(path), "{path} missing: {:?}", found.paths);
+    }
+    assert_eq!(found.loose, [storage]);
+}
