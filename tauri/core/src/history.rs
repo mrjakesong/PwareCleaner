@@ -223,6 +223,24 @@ impl History {
         }
     }
 
+    /// After a restore of this Trash folder that put back only some items (a place taken
+    /// again in the meantime, an item the helper refused): the removal keeps only the items
+    /// still in the Trash, so that it lists what is left; forgotten when none is.
+    pub fn keep_still_trashed(&mut self, bundle_folder_path: &str, exists: &dyn Fn(&str) -> bool) -> std::io::Result<()> {
+        let Some(index) = self.records.iter().position(|r| r.bundle_folder_path == bundle_folder_path) else { return Ok(()) };
+        let record = &mut self.records[index];
+        let before = record.file_pairs.len();
+        record.file_pairs.retain(|pair| exists(&pair.trashed));
+        if record.file_pairs.is_empty() {
+            self.records.remove(index);
+        } else if record.file_pairs.len() == before {
+            return Ok(());
+        } else {
+            record.file_count = record.file_pairs.len();
+        }
+        self.save()
+    }
+
     /// Forgets the removals restored.
     pub fn remove_ids(&mut self, ids: &[String]) -> std::io::Result<()> {
         let before = self.records.len();
