@@ -192,6 +192,7 @@ pub fn find_files(path: &str, settings: &Settings) -> Result<(AppInfo, app_files
     let conditions = existing_conditions(&home);
     let skips = matching::skip_conditions(&home);
     let locations = locations(&home);
+    let other_apps = app_files::other_apps(&settings.app_folders, &searched);
     let search = AppFileSearch {
         home: &home,
         locations: &locations.apps,
@@ -201,6 +202,7 @@ pub fn find_files(path: &str, settings: &Settings) -> Result<(AppInfo, app_files
         excluded_paths: &settings.app_exclusions,
         app_folders: &settings.app_folders,
         user_names: &user_names,
+        other_apps: &other_apps,
     };
     let associated = settings.associations.get(&app.path).cloned().unwrap_or_default();
     let found = search.search(&searched, &spotlight, &associated);

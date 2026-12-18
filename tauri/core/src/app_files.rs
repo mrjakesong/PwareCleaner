@@ -171,6 +171,131 @@ pub struct AppFileSearch<'a> {
     /// that is one of them (com.janedoe.Echo, an app the user made) is not used: in
     /// Deep it matched every path holding the user's name (CVs, hsperfdata_<user>…).
     pub user_names: &'a [String],
+    /// The other apps installed (`other_apps`): what names one of them is never listed.
+    pub other_apps: &'a [OtherApp],
+}
+
+/// Another installed app: its bundle, bundle identifier and names. An item named after it
+/// (~/Library/Application Support/Echo Serveur, fr.echo.serveur.plist) is its own, never the
+/// leftover of an app whose name it merely contains.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OtherApp {
+    pub path: String,
+    pub bundle_identifier: String,
+    pub names: Vec<String>,
+}
+
+/// The apps of `folders` other than `app` (another copy of it, same bundle identifier, is not
+/// another app), read from their Info.plist only.
+pub fn other_apps<S: AsRef<str>>(folders: &[S], app: &SearchedApp) -> Vec<OtherApp> {
+    crate::app_list::collect_app_paths(folders, true, "")
+        .into_iter()
+        .filter(|path| paths::standardized(path) != paths::standardized(&app.path))
+        .filter_map(|path| {
+            let info = bundle_info(&path)?;
+            let text = |key: &str| info.get(key).and_then(plist::Value::as_string).map(str::to_string);
+            let bundle_identifier = text("CFBundleIdentifier").unwrap_or_default();
+            if !bundle_identifier.is_empty() && bundle_identifier.eq_ignore_ascii_case(&app.bundle_identifier) {
+                return None;
+            }
+            let stem = paths::deleting_extension(paths::last_component(&path)).to_string();
+            let names = [text("CFBundleDisplayName"), text("CFBundleName"), Some(stem)].into_iter().flatten().collect();
+            Some(OtherApp { path, bundle_identifier, names })
+        })
+        .collect()
+}
+
+fn bundle_info(app_path: &str) -> Option<plist::Dictionary> {
+    plist::Value::from_file(format!("{app_path}/Contents/Info.plist")).ok()?.into_dictionary()
+}
+
+/// How sure the search is that an item is the app's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Found {
+    /// Named exactly after the app, or holding its bundle identifier: selected automatically.
+    Sure,
+    /// Only holding a part of a name (Enhanced, Deep), the publisher or the team (Deep), or
+    /// found by Spotlight only: listed, never selected automatically.
+    Guess,
+}
+
+/// The other apps' keys, in `match_format`.
+struct OtherKeys {
+    /// Bundle identifiers of at least two parts.
+    ids: Vec<String>,
+    names: HashSet<String>,
+    bundles: HashSet<String>,
+}
+
+impl OtherKeys {
+    fn new(others: &[OtherApp], keys: &Keys) -> Self {
+        let own_names = [&keys.app_name, &keys.app_name_letters, &keys.bundle_file_name];
+        OtherKeys {
+            ids: others
+                .iter()
+                .filter(|o| o.bundle_identifier.split('.').filter(|p| !p.is_empty()).count() >= 2)
+                .map(|o| match_format(&o.bundle_identifier))
+                .filter(|id| id.chars().count() >= 6 && *id != keys.bundle_id)
+                .collect(),
+            names: others
+                .iter()
+                .flat_map(|o| o.names.iter().map(|n| match_format(n)))
+                .filter(|n| n.chars().count() >= 3 && !own_names.contains(&n))
+                .collect(),
+            bundles: others.iter().map(|o| paths::standardized(&o.path)).collect(),
+        }
+    }
+
+    /// The item is another app's: its bundle, named after it, or holding its bundle identifier
+    /// (unless it holds the searched app's own, longer, identifier too).
+    fn owns(&self, item_name: &str, path: &str, keys: &Keys) -> bool {
+        if self.bundles.contains(&paths::standardized(path)) || self.names.contains(item_name) {
+            return true;
+        }
+        let own = keys.use_bundle_id && !keys.bundle_id.is_empty() && item_name.contains(keys.bundle_id.as_str());
+        self.ids.iter().any(|id| item_name.contains(id.as_str()) && !(own && keys.bundle_id.len() >= id.len()))
+    }
+}
+
+/// The words of a name: split at what is not a letter or a digit and where the case changes
+/// ("CorePersonalization" → core, personalization; "MSOffice" → ms, office).
+fn words(name: &str) -> Vec<String> {
+    let chars: Vec<char> = name.chars().collect();
+    let mut result = Vec::new();
+    let mut current = String::new();
+    for (i, &c) in chars.iter().enumerate() {
+        if !c.is_alphanumeric() {
+            if !current.is_empty() {
+                result.push(std::mem::take(&mut current));
+            }
+            continue;
+        }
+        let previous = i.checked_sub(1).map(|j| chars[j]);
+        let next = chars.get(i + 1).copied();
+        let new_word = c.is_uppercase()
+            && previous.is_some_and(|p| p.is_lowercase() || (p.is_uppercase() && next.is_some_and(char::is_lowercase)));
+        if new_word && !current.is_empty() {
+            result.push(std::mem::take(&mut current));
+        }
+        current.push(c);
+    }
+    if !current.is_empty() {
+        result.push(current);
+    }
+    result.into_iter().map(|w| match_format(&w)).filter(|w| !w.is_empty()).collect()
+}
+
+/// True when whole words of `name`, one after the other, make `key`: "Personal" is in
+/// "com.apple.PersonalAudio" but not in "CorePersonalization".
+fn has_words(name: &str, key: &str) -> bool {
+    let words = words(name);
+    (0..words.len()).any(|start| {
+        let mut joined = String::new();
+        words[start..].iter().any(|w| {
+            joined.push_str(w);
+            joined == key
+        })
+    })
 }
 
 /// What the search found.
@@ -191,31 +316,54 @@ impl AppFileSearch<'_> {
     /// app (they are listed when they still exist).
     pub fn search(&self, app: &SearchedApp, spotlight: &[String], associated: &[String]) -> AppFiles {
         let keys = Keys::new(app);
+        let others = OtherKeys::new(self.other_apps, &keys);
         let mut found = BTreeSet::new();
+        let mut guesses = HashSet::new();
         if !app.path.contains(".Trash") {
             found.insert(bundle_to_list(&app.path));
         }
         if !app.web_app {
+            let mut scan = Scan { app, keys: &keys, others: &others, found: &mut found, guesses: &mut guesses };
             for location in self.locations {
                 let library_root = *location == format!("{}/Library", self.home) || location == "/Library";
-                self.search_folder(location, 0, if library_root { 2 } else { 1 }, library_root, app, &keys, &mut found);
+                self.search_folder(location, 0, if library_root { 2 } else { 1 }, library_root, &mut scan);
             }
         }
+        // Spotlight finds by content, comment or path too: what it alone found is a guess,
+        // unless its name is the app's; never another app's item, nor Apple's on a guess.
+        let mut spotlight_kept = Vec::new();
+        for path in spotlight {
+            if found.contains(path) {
+                continue;
+            }
+            let name = paths::last_component(path);
+            let item_name = item_name_of(name, std::path::Path::new(path).is_dir());
+            if others.owns(&item_name, path, &keys) || self.is_other_bundle(path, &keys) {
+                continue;
+            }
+            let found_as = self.matches(&item_name, path, app, &keys).unwrap_or(Found::Guess);
+            if found_as == Found::Guess && is_apple_item(&item_name, &keys) {
+                continue;
+            }
+            if found_as == Found::Guess {
+                guesses.insert(paths::standardized(path));
+            }
+            spotlight_kept.push(path.clone());
+        }
         let containers = containers_of(&app.bundle_identifier, self.home);
-        self.finish(app, found, containers, spotlight, associated)
+        self.finish(app, found, containers, &spotlight_kept, associated, &guesses)
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn search_folder(
-        &self,
-        folder: &str,
-        depth: usize,
-        max_depth: usize,
-        library_root: bool,
-        app: &SearchedApp,
-        keys: &Keys,
-        found: &mut BTreeSet<String>,
-    ) {
+    /// A bundle of another app (another bundle identifier): never listed, never searched into.
+    /// A bundle without identifier (a Steam game's shortcut) or another copy of the app is.
+    fn is_other_bundle(&self, path: &str, keys: &Keys) -> bool {
+        paths::extension(path) == Some("app")
+            && bundle_info(path)
+                .and_then(|info| info.get("CFBundleIdentifier").and_then(plist::Value::as_string).map(match_format))
+                .is_some_and(|id| id != keys.bundle_id)
+    }
+
+    fn search_folder(&self, folder: &str, depth: usize, max_depth: usize, library_root: bool, scan: &mut Scan) {
         let Ok(entries) = std::fs::read_dir(folder) else { return };
         let names: Vec<String> = entries.flatten().filter_map(|e| e.file_name().into_string().ok()).collect();
         // Two levels into ~/Library or /Library, inside a folder that is not a standard one
@@ -225,26 +373,33 @@ impl AppFileSearch<'_> {
             && depth == 2
             && !crate::protected_folders::LIBRARY_STANDARD_FOLDER_NAMES.contains(&paths::last_component(folder));
         let mut app_entries = BTreeSet::new();
+        let mut vendor_guess = false;
         let mut subfolders = Vec::new();
         for name in &names {
             let path = format!("{}/{name}", folder.trim_end_matches('/'));
             let Ok(metadata) = std::fs::metadata(&path) else { continue };
-            let item_name = if metadata.is_dir() || paths::extension(name).is_none() {
-                match_format(name)
-            } else {
-                match_format(paths::deleting_extension(name))
-            };
+            let item_name = item_name_of(name, metadata.is_dir());
+            // Another app's bundle or item is neither listed nor searched into.
+            if self.is_other_bundle(&path, scan.keys) || scan.others.owns(&item_name, &path, scan.keys) {
+                continue;
+            }
             if in_vendor_folder {
-                if !self.is_skipped(&item_name, &path) && self.matches(&item_name, &path, app, keys) {
-                    app_entries.insert(name.clone());
+                if !self.is_skipped(&item_name, &path) {
+                    if let Some(found_as) = self.judge(&item_name, &path, scan) {
+                        app_entries.insert(name.clone());
+                        vendor_guess |= found_as == Found::Guess;
+                    }
                 }
             } else {
                 // Already found from another folder of the list: its content is not needed.
-                if found.contains(&path) || self.is_skipped(&item_name, &path) {
+                if scan.found.contains(&path) || self.is_skipped(&item_name, &path) {
                     continue;
                 }
-                if self.matches(&item_name, &path, app, keys) {
-                    found.insert(path.clone());
+                if let Some(found_as) = self.judge(&item_name, &path, scan) {
+                    if found_as == Found::Guess {
+                        scan.guesses.insert(paths::standardized(&path));
+                    }
+                    scan.found.insert(path.clone());
                 }
             }
             if metadata.is_dir()
@@ -257,11 +412,23 @@ impl AppFileSearch<'_> {
         if in_vendor_folder {
             // The vendor's folder (/Library/Objective-See instead of /Library/Objective-See/LuLu)
             // only when nothing else is in it.
-            found.extend(app_protection::vendor_folder_leftovers(folder, &names, &app_entries));
+            for path in app_protection::vendor_folder_leftovers(folder, &names, &app_entries) {
+                if vendor_guess {
+                    scan.guesses.insert(paths::standardized(&path));
+                }
+                scan.found.insert(path);
+            }
         }
         for subfolder in subfolders {
-            self.search_folder(&subfolder, depth + 1, max_depth, library_root, app, keys, found);
+            self.search_folder(&subfolder, depth + 1, max_depth, library_root, scan);
         }
+    }
+
+    /// `matches`, but an item of Apple's (com.apple.…) is never taken on a guess for an app
+    /// that is not Apple's: "personal" of dev.personal.Echo took com.apple.PersonalAudio.plist.
+    fn judge(&self, item_name: &str, path: &str, scan: &Scan) -> Option<Found> {
+        let found_as = self.matches(item_name, path, scan.app, scan.keys)?;
+        (found_as == Found::Sure || !is_apple_item(item_name, scan.keys)).then_some(found_as)
     }
 
     /// The items the search never takes (`skip_conditions`).
@@ -273,20 +440,21 @@ impl AppFileSearch<'_> {
         })
     }
 
-    /// True when the item named `item_name` (in `match_format`, without its extension for a
-    /// file) belongs to the app.
-    fn matches(&self, item_name: &str, path: &str, app: &SearchedApp, keys: &Keys) -> bool {
+    /// Whether the item named `item_name` (in `match_format`, without its extension for a
+    /// file) belongs to the app, and how sure that is.
+    fn matches(&self, item_name: &str, path: &str, app: &SearchedApp, keys: &Keys) -> Option<Found> {
         let strict = self.sensitivity == Sensitivity::Strict;
         let deep = self.sensitivity == Sensitivity::Deep;
         let name = paths::last_component(path);
         let same_as_app_name = |n: &str| n == keys.app_name || n == keys.app_name_letters;
 
         // Steam games: shortcut on the Desktop, game folder, manifest.
+        let sure = |yes: bool| yes.then_some(Found::Sure);
         if path.contains("/Desktop/") && paths::extension(path) == Some("app") && same_as_app_name(&match_format(paths::deleting_extension(name))) {
-            return true;
+            return Some(Found::Sure);
         }
         if app.steam && path.contains("/Library/Application Support/Steam/steamapps/common/") && same_as_app_name(&match_format(name)) {
-            return true;
+            return Some(Found::Sure);
         }
         if app.steam
             && path.contains("/Library/Application Support/Steam/steamapps/")
@@ -294,38 +462,60 @@ impl AppFileSearch<'_> {
             && paths::extension(name) == Some("acf")
         {
             if let (Some(in_file), Some(in_launcher)) = (manifest_game_id(name), keys.steam_game_id.as_deref()) {
-                return in_file == in_launcher;
+                return sure(in_file == in_launcher);
             }
         }
 
-        let has = |key: &str| !key.is_empty() && if strict { item_name == key } else { item_name.contains(key) };
+        let equals = |key: &str| !key.is_empty() && item_name == key;
         let contains = |key: &str| !key.is_empty() && item_name.contains(key);
+        // Strict: the name itself. Enhanced and Deep also take a name holding it, as a guess.
+        let has = |key: &str| {
+            if equals(key) {
+                Some(Found::Sure)
+            } else if !strict && contains(key) {
+                Some(Found::Guess)
+            } else {
+                None
+            }
+        };
 
-        if keys.entitlements.iter().any(|e| has(e)) || keys.entitlements_exact.iter().any(|e| item_name == *e) {
-            return true;
+        if keys.entitlements_exact.iter().any(|e| item_name == *e) {
+            return Some(Found::Sure);
+        }
+        if let Some(found_as) = keys.entitlements.iter().filter_map(|e| has(e)).min_by_key(|f| *f != Found::Sure) {
+            return Some(found_as);
         }
         for condition in self.conditions {
             if keys.use_bundle_id && keys.bundle_id.contains(condition.bundle_id.as_str()) {
                 if condition.exclude.iter().any(|w| item_name.contains(w.as_str())) {
-                    return false;
+                    return None;
                 }
                 if condition.include.iter().any(|w| item_name.contains(w.as_str())) {
-                    return true;
+                    return Some(Found::Sure);
                 }
             }
         }
         if app.web_app {
-            return contains(&keys.bundle_id);
+            return sure(contains(&keys.bundle_id));
         }
-        (keys.use_bundle_id && contains(&keys.bundle_id))
-            || has(&keys.app_name)
-            || has(&keys.bundle_file_name)
-            || has(&keys.app_name_letters)
-            || (!strict && contains(&keys.last_two_components))
-            || (deep && keys.company.as_deref().is_some_and(|c| !self.is_user_name(c) && contains(c)))
-            || (deep && keys.team.as_deref().is_some_and(contains))
-            || keys.base_bundle_id.as_deref().is_some_and(contains)
-            || (!strict && keys.app_name_stripped.as_deref().is_some_and(contains))
+        if (keys.use_bundle_id && contains(&keys.bundle_id)) || keys.base_bundle_id.as_deref().is_some_and(contains) {
+            return Some(Found::Sure);
+        }
+        let by_name = [Some(&keys.app_name), Some(&keys.bundle_file_name), Some(&keys.app_name_letters), keys.app_name_stripped.as_ref()]
+            .into_iter()
+            .flatten()
+            .filter_map(|key| has(key))
+            .min_by_key(|f| *f != Found::Sure);
+        if by_name.is_some() {
+            return by_name;
+        }
+        // The publisher's name as whole words of the item's own name: "personal" of
+        // dev.personal.Echo is not in "CorePersonalization".
+        let own_name = if paths::extension(name).is_some() && !std::path::Path::new(path).is_dir() { paths::deleting_extension(name) } else { name };
+        let guessed = (!strict && contains(&keys.last_two_components))
+            || (deep && keys.company.as_deref().is_some_and(|c| !self.is_user_name(c) && has_words(own_name, c)))
+            || (deep && keys.team.as_deref().is_some_and(contains));
+        guessed.then_some(Found::Guess)
     }
 
     fn is_user_name(&self, formatted: &str) -> bool {
@@ -342,6 +532,7 @@ impl AppFileSearch<'_> {
         containers: Vec<String>,
         spotlight: &[String],
         associated: &[String],
+        guesses: &HashSet<String>,
     ) -> AppFiles {
         let forced = |include: bool| -> Vec<String> {
             let id = match_format(&app.bundle_identifier);
@@ -383,6 +574,7 @@ impl AppFileSearch<'_> {
                 !also_found.contains(p)
                     && app_protection::is_loose_spotlight_match(p, &app.app_name, &app.bundle_identifier, self.home)
             })
+            .chain(guesses.iter().filter(|p| !also_found.contains(*p)).cloned())
             .collect();
 
         for file in associated {
@@ -396,6 +588,31 @@ impl AppFileSearch<'_> {
         let (loose, confirmed): (Vec<String>, Vec<String>) = paths.iter().cloned().partition(|p| loose.contains(p));
         AppFiles { paths, loose, confirmed }
     }
+}
+
+/// What the search walks through, for one app.
+struct Scan<'s> {
+    app: &'s SearchedApp,
+    keys: &'s Keys,
+    others: &'s OtherKeys,
+    found: &'s mut BTreeSet<String>,
+    /// Standardized paths found on a guess only.
+    guesses: &'s mut HashSet<String>,
+}
+
+/// An item's name as the keys are compared to it: in `match_format`, without the extension of
+/// a file.
+fn item_name_of(name: &str, is_dir: bool) -> String {
+    if is_dir || paths::extension(name).is_none() {
+        match_format(name)
+    } else {
+        match_format(paths::deleting_extension(name))
+    }
+}
+
+/// An item of Apple's (com.apple.…), for an app that is not Apple's.
+fn is_apple_item(item_name: &str, keys: &Keys) -> bool {
+    item_name.starts_with("comapple") && !keys.bundle_id.starts_with("comapple")
 }
 
 /// The path of an app to list: for an iOS app on a Mac (…/Container.app/Wrapper/App.app),

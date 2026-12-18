@@ -60,6 +60,7 @@ fn run(home: &Home, app: &SearchedApp, sensitivity: Sensitivity, excluded: &[Str
         excluded_paths: excluded,
         app_folders: &[format!("{h}/Applications")],
         user_names: &[],
+        other_apps: &[],
     };
     search.search(app, &[], &[])
 }
@@ -243,6 +244,7 @@ fn spotlight_only_results_in_another_app_folder_are_loose() {
         excluded_paths: &[],
         app_folders: &[],
         user_names: &[],
+        other_apps: &[],
     };
     let other = home.file("Library/Application Support/GitKrakenCLI/gk_cli.log");
     let own = home.file("Library/Logs/Viewer Pro.log");
@@ -265,6 +267,7 @@ fn associated_files_are_added_when_they_exist() {
         excluded_paths: &[],
         app_folders: &[],
         user_names: &[],
+        other_apps: &[],
     };
     let kept = home.file("Documents/viewer-notes.txt");
     let gone = format!("{h}/Documents/gone.txt");
@@ -319,6 +322,7 @@ fn the_users_own_name_is_not_a_publisher() {
             excluded_paths: &[],
             app_folders: &[],
             user_names,
+            other_apps: &[],
         }
         .search(&app, &[], &[])
         .paths
@@ -371,4 +375,97 @@ fn apple_is_not_a_publisher_to_search_for() {
     let found = relative(&home, &run(&home, &app, Sensitivity::Deep, &[]));
     assert!(found.contains(&"Library/Preferences/com.apple.garageband10.plist".to_string()), "{found:?}");
     assert!(!found.iter().any(|p| p.contains("dock") || p.contains("sharedfilelist")), "{found:?}");
+}
+
+/// An app bundle with its Info.plist.
+fn bundle(home: &Home, relative: &str, identifier: &str, name: &str) -> String {
+    let path = home.dir(relative);
+    let info = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>\
+         <key>CFBundleIdentifier</key><string>{identifier}</string>\
+         <key>CFBundleName</key><string>{name}</string></dict></plist>"
+    );
+    home.dir(&format!("{relative}/Contents"));
+    fs::write(format!("{path}/Contents/Info.plist"), info).unwrap();
+    path
+}
+
+#[test]
+fn words_are_cut_at_separators_and_case_changes() {
+    assert_eq!(words("CorePersonalization"), ["core", "personalization"]);
+    assert_eq!(words("com.apple.PersonalAudio"), ["com", "apple", "personal", "audio"]);
+    assert_eq!(words("MSOffice 2024"), ["ms", "office", "2024"]);
+    assert!(has_words("com.apple.PersonalAudio", "personal"));
+    assert!(!has_words("PersonalizationPortrait", "personal"));
+    assert!(has_words("Objective-See", "objectivesee"));
+}
+
+/// The uninstallation of an app "Echo" (dev.personal.Echo) in Deep took the other installed
+/// app "Echo Serveur" (fr.echo.serveur) with its data and launch agent, and Apple's files
+/// holding "personal". Another app's bundle and items are never listed; Apple's are never
+/// taken on a guess; a name merely holding "echo" is listed but not selected automatically.
+#[test]
+fn another_installed_app_and_apples_files_are_never_taken() {
+    let home = Home::new("echo");
+    let h = home.0.clone();
+    let echo = bundle(&home, "Applications/Echo.app", "dev.personal.Echo", "Echo");
+    let serveur = bundle(&home, "Applications/Echo Serveur.app", "fr.echo.serveur", "Echo Serveur");
+    let own_support = home.dir("Library/Application Support/dev.personal.Echo");
+    let own_prefs = home.file("Library/Preferences/dev.personal.Echo.plist");
+    let echo_data = home.dir("Library/Application Support/EchoData");
+    let serveur_support = home.dir("Library/Application Support/Echo Serveur");
+    let serveur_prefs = home.file("Library/Preferences/fr.echo.serveur.plist");
+    let serveur_agent = home.file("Library/LaunchAgents/fr.echo.serveur.plist");
+    let serveur_webkit = home.dir("Library/Caches/com.apple.WebKit.Networking+fr.echo.serveur");
+    let apple_audio = home.file("Library/Preferences/com.apple.PersonalAudio.plist");
+    let apple_portrait = home.file("Library/Preferences/com.apple.proactive.PersonalizationPortrait.plist");
+    let core_personalization = home.dir("Library/CorePersonalization");
+    let portrait = home.dir("Library/PersonalizationPortrait");
+
+    let app = SearchedApp {
+        path: echo.clone(),
+        bundle_identifier: "dev.personal.Echo".into(),
+        app_name: "Echo".into(),
+        ..Default::default()
+    };
+    let app_folders = vec![format!("{h}/Applications")];
+    let others = other_apps(&app_folders, &app);
+    assert_eq!(others.len(), 1);
+    assert_eq!(others[0].bundle_identifier, "fr.echo.serveur");
+
+    let locations = vec![format!("{h}/Library"), format!("{h}/Library/Application Support"), format!("{h}/Library/Preferences")];
+    let skips = skip_conditions(&h);
+    let search = AppFileSearch {
+        home: &h,
+        locations: &locations,
+        sensitivity: Sensitivity::Deep,
+        conditions: &[],
+        skip_conditions: &skips,
+        excluded_paths: &[],
+        app_folders: &app_folders,
+        user_names: &[],
+        other_apps: &others,
+    };
+    // Spotlight (Deep) finds the other bundle by its name, and Apple's file by its content.
+    let found = search.search(&app, &[serveur.clone(), apple_audio.clone()], &[]);
+
+    for wanted in [&echo, &own_support, &own_prefs, &echo_data] {
+        assert!(found.paths.contains(wanted), "{wanted} missing from {:?}", found.paths);
+    }
+    for never in [&serveur, &serveur_support, &serveur_prefs, &serveur_agent, &serveur_webkit, &apple_audio, &apple_portrait, &core_personalization, &portrait] {
+        assert!(!found.paths.iter().any(|p| p == never || never.starts_with(&format!("{p}/"))), "{never} listed: {:?}", found.paths);
+    }
+    // Named after the app: selected. Holding "echo" only: listed, not selected.
+    assert_eq!(found.loose, [echo_data]);
+}
+
+#[test]
+fn a_part_of_the_name_is_a_guess_in_enhanced_but_the_name_itself_is_not() {
+    let home = Home::new("guess");
+    let app = viewer(&home);
+    let exact = home.dir("Library/Application Support/Viewer Pro");
+    let longer = home.dir("Library/Application Support/Viewer Pro Backups");
+    let found = run(&home, &app, Sensitivity::Enhanced, &[]);
+    assert!(found.paths.contains(&exact) && found.paths.contains(&longer), "{:?}", found.paths);
+    assert_eq!(found.loose, [longer]);
 }
