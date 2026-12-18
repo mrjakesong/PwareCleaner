@@ -68,6 +68,9 @@ struct Keys {
     /// ~/Library/Caches/com.google.GoogleUpdater or another app's build files.
     entitlements_exact: Vec<String>,
     team: Option<String>,
+    /// The bundle identifiers of the bundles inside the app (login items, helpers, XPC
+    /// services, extensions): "2BUA8C4S2C.com.1password.browser-helper" is 1Password's too.
+    nested_bundle_ids: Vec<String>,
     base_bundle_id: Option<String>,
     steam_game_id: Option<String>,
 }
@@ -125,6 +128,18 @@ impl Keys {
             entitlements,
             entitlements_exact,
             team: app.team_identifier.as_deref().map(match_format),
+            // Only those of the app's own publisher: an embedded framework's services
+            // (org.sparkle-project.…) are in many apps.
+            nested_bundle_ids: {
+                let publisher = (raw.len() >= 3).then(|| match_format(raw[1])).filter(|p| p.chars().count() >= 4);
+                let own_id = match_format(id);
+                nested_bundle_ids(&app.path)
+                    .iter()
+                    .map(|nested| match_format(nested))
+                    .filter(|nested| nested.chars().count() >= 6 && *nested != own_id)
+                    .filter(|nested| nested.contains(own_id.as_str()) || publisher.as_deref().is_some_and(|p| nested.contains(p)))
+                    .collect()
+            },
             base_bundle_id,
             steam_game_id: if app.steam { steam_game_id(&app.path) } else { None },
         }
@@ -203,6 +218,39 @@ pub fn other_apps<S: AsRef<str>>(folders: &[S], app: &SearchedApp) -> Vec<OtherA
             Some(OtherApp { path, bundle_identifier, names })
         })
         .collect()
+}
+
+/// The bundle identifiers of the bundles inside an app (.app, .appex, .xpc, .systemextension
+/// in its Contents, a few levels down), read from their Info.plist.
+fn nested_bundle_ids(app_path: &str) -> Vec<String> {
+    fn walk(folder: &std::path::Path, depth: usize, found: &mut Vec<String>) {
+        let Ok(entries) = std::fs::read_dir(folder) else { return };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(file_type) = entry.file_type() else { continue };
+            if !file_type.is_dir() {
+                continue;
+            }
+            let is_bundle = path.extension().and_then(|e| e.to_str()).is_some_and(|e| matches!(e, "app" | "appex" | "xpc" | "systemextension"));
+            if is_bundle {
+                if let Some(id) = bundle_info(&path.to_string_lossy())
+                    .and_then(|info| info.get("CFBundleIdentifier").and_then(plist::Value::as_string).map(str::to_string))
+                {
+                    found.push(id);
+                }
+            }
+            // Frameworks and resources hold no helper of the app's own.
+            let skipped = path.file_name().and_then(|n| n.to_str()).is_some_and(|n| matches!(n, "Frameworks" | "Resources" | "_CodeSignature"));
+            if depth < 4 && !skipped {
+                walk(&path, depth + 1, found);
+            }
+        }
+    }
+    let mut found = Vec::new();
+    walk(&std::path::Path::new(app_path).join("Contents"), 0, &mut found);
+    found.sort();
+    found.dedup();
+    found
 }
 
 fn bundle_info(app_path: &str) -> Option<plist::Dictionary> {
@@ -501,7 +549,10 @@ impl AppFileSearch<'_> {
         if app.web_app {
             return sure(contains(&keys.bundle_id)).or(by_program);
         }
-        if (keys.use_bundle_id && contains(&keys.bundle_id)) || keys.base_bundle_id.as_deref().is_some_and(contains) {
+        if (keys.use_bundle_id && contains(&keys.bundle_id))
+            || keys.base_bundle_id.as_deref().is_some_and(contains)
+            || keys.nested_bundle_ids.iter().any(|id| contains(id))
+        {
             return Some(Found::Sure);
         }
         if by_program.is_some() {

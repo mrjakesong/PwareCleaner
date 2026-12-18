@@ -491,3 +491,33 @@ fn an_item_holding_the_bundle_identifier_is_sure_even_when_a_program_name_is_in_
     }
     assert_eq!(found.loose, [storage]);
 }
+
+/// A helper bundle inside the app has its own identifier (1Password's login item
+/// "2BUA8C4S2C.com.1password.browser-helper"): its items are the app's, selected.
+#[test]
+fn the_items_of_a_bundle_inside_the_app_are_the_apps() {
+    let home = Home::new("nested");
+    let app_path = bundle(&home, "Applications/1Password.app", "com.1password.1password", "1Password");
+    bundle(&home, "Applications/1Password.app/Contents/Library/LoginItems/1Password Browser Helper.app", "2BUA8C4S2C.com.1password.browser-helper", "1Password Browser Helper");
+    let app = SearchedApp {
+        path: app_path,
+        bundle_identifier: "com.1password.1password".into(),
+        app_name: "1Password".into(),
+        ..Default::default()
+    };
+    let helper_container = home.dir("Library/Containers/2BUA8C4S2C.com.1password.browser-helper");
+    let found = run(&home, &app, Sensitivity::Deep, &[]);
+    assert!(found.paths.contains(&helper_container), "{:?}", found.paths);
+    assert!(!found.loose.contains(&helper_container), "{:?}", found.loose);
+}
+
+#[test]
+fn an_embedded_frameworks_service_inside_the_app_is_not_a_key() {
+    let home = Home::new("sparkle");
+    let app_path = bundle(&home, "Applications/Viewer Pro.app", "com.example.ViewerPro", "Viewer Pro");
+    bundle(&home, "Applications/Viewer Pro.app/Contents/XPCServices/Installer.xpc", "org.sparkle-project.InstallerLauncher", "Installer");
+    let app = SearchedApp { path: app_path, bundle_identifier: "com.example.ViewerPro".into(), app_name: "Viewer Pro".into(), ..Default::default() };
+    let shared = home.dir("Library/Caches/org.sparkle-project.InstallerLauncher");
+    let found = run(&home, &app, Sensitivity::Enhanced, &[]);
+    assert!(!found.paths.contains(&shared), "{:?}", found.paths);
+}
