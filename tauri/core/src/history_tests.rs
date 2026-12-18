@@ -119,3 +119,22 @@ fn the_swift_history_is_merged_in() {
     assert_eq!(read_back.records().len(), 3, "saved");
     assert_eq!(own.merge(History::load(&swift_file, &always)).unwrap(), 0, "a second merge adds nothing");
 }
+
+#[test]
+fn a_restore_in_part_keeps_only_what_is_still_in_the_trash() {
+    let file = temp_file("partial");
+    let mut history = History::load(&file, &always);
+    let pairs = vec![
+        FilePair { original: "/a/One".into(), trashed: "/t/One".into() },
+        FilePair { original: "/a/Two".into(), trashed: "/t/Two".into() },
+    ];
+    history.add("Echo", "/t", pairs, SystemTime::now()).unwrap();
+    history.keep_still_trashed("/t", &|p: &str| p == "/t/Two").unwrap();
+    let kept = History::load(&file, &always);
+    assert_eq!(kept.records()[0].file_count, 1);
+    assert_eq!(kept.records()[0].file_pairs[0].original, "/a/Two");
+    let mut history = kept;
+    history.keep_still_trashed("/t", &|_: &str| false).unwrap();
+    assert!(History::load(&file, &always).records().is_empty());
+    let _ = std::fs::remove_file(&file);
+}

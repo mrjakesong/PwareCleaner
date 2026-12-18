@@ -209,13 +209,15 @@ pub fn restore(pairs: &[FilePair], from_command_line: bool) -> Result<(), String
     });
     let folder = restored_bundle_folder(pairs);
     let moves: Vec<(String, String)> = pairs.iter().map(|p| (p.trashed.clone(), p.original.clone())).collect();
-    execute_moves(&moves, None, folder.as_deref(), from_command_line, has_protected, true)?;
+    let result = execute_moves(&moves, None, folder.as_deref(), from_command_line, has_protected, true);
     if let Some(folder) = folder {
         let home = std::env::var("HOME").unwrap_or_default();
         let mut history = History::load(history_file(&home), &may_exist);
-        history.remove_bundle_folder(&folder).map_err(|e| e.to_string())?;
+        // Put back in part: the removal keeps what is still in the Trash.
+        let saved = if result.is_ok() { history.remove_bundle_folder(&folder) } else { history.keep_still_trashed(&folder, &may_exist) };
+        saved.map_err(|e| e.to_string())?;
     }
-    Ok(())
+    result
 }
 
 pub(crate) fn helper_enabled() -> bool {
