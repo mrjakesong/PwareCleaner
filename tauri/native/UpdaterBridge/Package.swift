@@ -29,12 +29,12 @@ let package = Package(
             ],
             linkerSettings: [
                 // Weak: the library still loads on a macOS without these private frameworks
-                // (PrivateFrameworks.hasAppStoreDownloads then says so).
+                // (PrivateFrameworks.hasAppStoreDownloads then says so). SwiftPM already gives
+                // the library the rpath @loader_path, where Sparkle.framework is put next to it.
                 .unsafeFlags([
                     "-F/System/Library/PrivateFrameworks",
                     "-Xlinker", "-weak_framework", "-Xlinker", "CommerceKit",
                     "-Xlinker", "-weak_framework", "-Xlinker", "StoreFoundation",
-                    "-Xlinker", "-rpath", "-Xlinker", "@loader_path",
                     "-Xlinker", "-install_name", "-Xlinker", "@rpath/libPwareUpdaterBridge.dylib",
                 ]),
             ]
