@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-brew-installed"
+description = "Enables the brew_installed command without any pre-configured scope."
+commands.allow = ["brew_installed"]
+
+[[permission]]
+identifier = "deny-brew-installed"
+description = "Denies the brew_installed command without any pre-configured scope."
+commands.deny = ["brew_installed"]

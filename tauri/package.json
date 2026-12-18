@@ -1,0 +1,27 @@
+{
+  "name": "pwarecleaner-tauri",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Rust + Tauri rewrite of PwareCleaner",
+  "license": "SEE LICENSE IN ../LICENSE.md",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "vite",
+    "build": "vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tauri-apps/cli": "^2.13.0",
+    "@tsconfig/svelte": "^5.0.9",
+    "@types/node": "^24.19.5",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.4"
+  },
+  "type": "module",
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0"
+  }
+}

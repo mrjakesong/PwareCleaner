@@ -1,0 +1,11 @@
+[package]
+name = "pware-xpc"
+version = "1.0.0"
+edition.workspace = true
+publish.workspace = true
+description = "Minimal bindings to libxpc and to the code signing APIs, shared by the app and its helper."
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+core-foundation = "0.10.1"
+libc = "0.2.191"

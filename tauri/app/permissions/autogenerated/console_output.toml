@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-console-output"
+description = "Enables the console_output command without any pre-configured scope."
+commands.allow = ["console_output"]
+
+[[permission]]
+identifier = "deny-console-output"
+description = "Denies the console_output command without any pre-configured scope."
+commands.deny = ["console_output"]

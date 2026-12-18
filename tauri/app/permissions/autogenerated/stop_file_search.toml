@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-stop-file-search"
+description = "Enables the stop_file_search command without any pre-configured scope."
+commands.allow = ["stop_file_search"]
+
+[[permission]]
+identifier = "deny-stop-file-search"
+description = "Denies the stop_file_search command without any pre-configured scope."
+commands.deny = ["stop_file_search"]

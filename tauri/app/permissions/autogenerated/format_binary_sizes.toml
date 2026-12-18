@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-format-binary-sizes"
+description = "Enables the format_binary_sizes command without any pre-configured scope."
+commands.allow = ["format_binary_sizes"]
+
+[[permission]]
+identifier = "deny-format-binary-sizes"
+description = "Denies the format_binary_sizes command without any pre-configured scope."
+commands.deny = ["format_binary_sizes"]

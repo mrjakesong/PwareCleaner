@@ -1,0 +1,8 @@
+//  Modified from Pearcleaner for PwareCleaner.
+
+module StoreFoundation [system] [no_undeclared_includes] {
+	requires macos, objc
+	use Foundation
+	umbrella header "StoreFoundation.h"
+	export *
+}

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="skin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe45c"/>
+      <stop offset="0.5" stop-color="#d7d43c"/>
+      <stop offset="1" stop-color="#86b32c"/>
+    </linearGradient>
+    <linearGradient id="stem" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c98a4b"/>
+      <stop offset="1" stop-color="#7c4a1e"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7fd25a"/>
+      <stop offset="1" stop-color="#2f8a3a"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7fe3ff"/>
+      <stop offset="1" stop-color="#1fa4e0"/>
+    </linearGradient>
+  </defs>
+  <!-- pear, leaning to the left: stem at the top left, body towards the bottom right -->
+  <g transform="translate(-115 -45) rotate(-35 512 560)">
+    <!-- stem -->
+    <path d="M512 270 Q504 200 536 140" fill="none" stroke="url(#stem)" stroke-width="32" stroke-linecap="round"/>
+    <!-- leaf -->
+    <path d="M522 206 Q590 120 690 132 Q646 236 522 206 Z" fill="url(#leaf)"/>
+    <path d="M532 200 Q600 166 670 142" fill="none" stroke="#2a7a33" stroke-width="7" stroke-linecap="round" opacity="0.55"/>
+    <!-- body: a narrow neck that swells into a round bottom -->
+    <path d="M512 250
+             C 560 250 584 290 588 350
+             C 594 430 618 480 660 540
+             C 724 624 742 782 648 852
+             C 596 894 428 894 376 852
+             C 282 782 300 624 364 540
+             C 406 480 430 430 436 350
+             C 440 290 464 250 512 250 Z" fill="url(#skin)"/>
+    <!-- soft light along the left side -->
+    <path d="M470 300 Q452 300 450 360 Q444 450 398 520 Q342 600 352 700 Q360 640 410 570 Q470 480 470 300 Z" fill="#ffffff" opacity="0.4"/>
+  </g>
+  <!-- three sparkles: four-pointed stars -->
+  <path d="M800 520 Q814 598 892 612 Q814 626 800 704 Q786 626 708 612 Q786 598 800 520 Z" fill="url(#spark)"/>
+  <path d="M830 330 Q838 376 884 384 Q838 392 830 438 Q822 392 776 384 Q822 376 830 330 Z" fill="url(#spark)"/>
+  <path d="M720 760 Q727 796 763 803 Q727 810 720 846 Q713 810 677 803 Q713 796 720 760 Z" fill="url(#spark)"/>
+</svg>

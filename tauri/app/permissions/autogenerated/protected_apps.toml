@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-protected-apps"
+description = "Enables the protected_apps command without any pre-configured scope."
+commands.allow = ["protected_apps"]
+
+[[permission]]
+identifier = "deny-protected-apps"
+description = "Denies the protected_apps command without any pre-configured scope."
+commands.deny = ["protected_apps"]

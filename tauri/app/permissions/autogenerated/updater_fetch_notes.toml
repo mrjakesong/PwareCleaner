@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-updater-fetch-notes"
+description = "Enables the updater_fetch_notes command without any pre-configured scope."
+commands.allow = ["updater_fetch_notes"]
+
+[[permission]]
+identifier = "deny-updater-fetch-notes"
+description = "Denies the updater_fetch_notes command without any pre-configured scope."
+commands.deny = ["updater_fetch_notes"]

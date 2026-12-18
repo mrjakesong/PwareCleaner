@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pip-uninstall"
+description = "Enables the pip_uninstall command without any pre-configured scope."
+commands.allow = ["pip_uninstall"]
+
+[[permission]]
+identifier = "deny-pip-uninstall"
+description = "Denies the pip_uninstall command without any pre-configured scope."
+commands.deny = ["pip_uninstall"]

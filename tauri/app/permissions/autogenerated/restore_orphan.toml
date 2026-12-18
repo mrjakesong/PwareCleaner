@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-restore-orphan"
+description = "Enables the restore_orphan command without any pre-configured scope."
+commands.allow = ["restore_orphan"]
+
+[[permission]]
+identifier = "deny-restore-orphan"
+description = "Denies the restore_orphan command without any pre-configured scope."
+commands.deny = ["restore_orphan"]

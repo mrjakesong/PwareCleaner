@@ -1,0 +1,121 @@
+/* The look of the Swift app: system font, sizes of the macOS text styles (body 13, callout 12,
+   subheadline 11, footnote, caption and caption2 10, title3 15, title2 17, title 22), colours of
+   Style/Theme.swift as variables set by theme.svelte.ts. */
+:root {
+  --font-body: 13px;
+  --font-callout: 12px;
+  --font-subheadline: 11px;
+  --font-footnote: 10px;
+  --font-caption: 10px;
+  --font-caption2: 10px;
+  --font-title3: 15px;
+  --font-title2: 17px;
+  --font-title: 22px;
+  --ease: cubic-bezier(0.42, 0, 0.58, 1);
+  /* The top bar of every window, as a unified toolbar of macOS: 52 points high, the window's
+     buttons centred in it (traffic_light_position in app/src/windows.rs) and everything else
+     on the same line. */
+  --titlebar-height: 52px;
+  --titlebar-center: 26px;
+  /* Where the content of the bar starts, after the window's buttons. */
+  --titlebar-start: 96px;
+  /* The system colours of SwiftUI (.orange, .green, .red, .blue, .purple, .teal, .pink, .brown, .cyan, .gray), light then dark. */
+  --orange: #ff9500;
+  --green: #34c759;
+  --red: #ff3b30;
+  --blue: #007aff;
+  --purple: #af52de;
+  --teal: #30b0c7;
+  --pink: #ff2d55;
+  --brown: #a2845e;
+  --cyan: #32ade6;
+  --gray: #8e8e93;
+}
+:root[data-scheme="dark"] {
+  --orange: #ff9f0a;
+  --green: #30d158;
+  --red: #ff453a;
+  --blue: #0a84ff;
+  --purple: #bf5af2;
+  --teal: #40c8e0;
+  --pink: #ff375f;
+  --brown: #ac8e68;
+  --cyan: #64d2ff;
+  --gray: #8e8e93;
+}
+/* The buttons at the right of the top bar, in their capsule, at the same place on every page
+   and in every window. */
+.toolbar-group {
+  position: absolute;
+  top: calc(var(--titlebar-center) - 16px);
+  right: 12px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 2px 6px;
+}
+/* controlGroup(Capsule, level: .primary) of Style/ControlGroupChrome.swift: thin material,
+   a dark rim and a soft shadow. */
+.control-capsule {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary-bg) 45%, transparent);
+  backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow:
+    0 0 1px rgb(0 0 0 / 0.8),
+    0 0 10px rgb(0 0 0 / 0.1);
+}
+:root[data-scheme="dark"] .control-capsule {
+  box-shadow:
+    0 0 1px rgb(0 0 0 / 0.5),
+    0 0 8px rgb(0 0 0 / 0.2),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+:root[data-animations="off"] * {
+  transition: none !important;
+  animation: none !important;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+body {
+  font-family: -apple-system, system-ui, sans-serif;
+  font-size: var(--font-body);
+  color: var(--primary-text);
+  background: var(--primary-bg);
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+  
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+input {
+  font: inherit;
+  color: inherit;
+}
+.monospaced-digits {
+  font-variant-numeric: tabular-nums;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

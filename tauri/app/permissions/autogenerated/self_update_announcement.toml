@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-self-update-announcement"
+description = "Enables the self_update_announcement command without any pre-configured scope."
+commands.allow = ["self_update_announcement"]
+
+[[permission]]
+identifier = "deny-self-update-announcement"
+description = "Denies the self_update_announcement command without any pre-configured scope."
+commands.deny = ["self_update_announcement"]

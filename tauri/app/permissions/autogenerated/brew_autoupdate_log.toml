@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-brew-autoupdate-log"
+description = "Enables the brew_autoupdate_log command without any pre-configured scope."
+commands.allow = ["brew_autoupdate_log"]
+
+[[permission]]
+identifier = "deny-brew-autoupdate-log"
+description = "Denies the brew_autoupdate_log command without any pre-configured scope."
+commands.deny = ["brew_autoupdate_log"]

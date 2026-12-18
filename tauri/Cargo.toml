@@ -1,0 +1,13 @@
+# Rust + Tauri rewrite of PwareCleaner (step 0: feasibility proof).
+[workspace]
+resolver = "2"
+members = ["app", "core", "helper", "mac", "sentinel", "xpc"]
+
+[workspace.package]
+edition = "2021"
+publish = false
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

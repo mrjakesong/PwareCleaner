@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pip-sizes"
+description = "Enables the pip_sizes command without any pre-configured scope."
+commands.allow = ["pip_sizes"]
+
+[[permission]]
+identifier = "deny-pip-sizes"
+description = "Denies the pip_sizes command without any pre-configured scope."
+commands.deny = ["pip_sizes"]

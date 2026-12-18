@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-updater-manual-cask"
+description = "Enables the updater_manual_cask command without any pre-configured scope."
+commands.allow = ["updater_manual_cask"]
+
+[[permission]]
+identifier = "deny-updater-manual-cask"
+description = "Denies the updater_manual_cask command without any pre-configured scope."
+commands.deny = ["updater_manual_cask"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-files"
+description = "Enables the app_files command without any pre-configured scope."
+commands.allow = ["app_files"]
+
+[[permission]]
+identifier = "deny-app-files"
+description = "Denies the app_files command without any pre-configured scope."
+commands.deny = ["app_files"]

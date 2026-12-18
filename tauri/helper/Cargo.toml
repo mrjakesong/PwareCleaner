@@ -1,0 +1,15 @@
+[package]
+name = "pware-helper"
+version = "1.0.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+libc = "0.2.191"
+pware-xpc = { version = "1.0.0", path = "../xpc" }
+pware-core = { version = "1.0.0", path = "../core" }
+plist = "1.10.5"
+
+[lib]
+name = "pware_helper"
+path = "src/lib.rs"

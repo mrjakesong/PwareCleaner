@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-item-sizes"
+description = "Enables the item_sizes command without any pre-configured scope."
+commands.allow = ["item_sizes"]
+
+[[permission]]
+identifier = "deny-item-sizes"
+description = "Denies the item_sizes command without any pre-configured scope."
+commands.deny = ["item_sizes"]

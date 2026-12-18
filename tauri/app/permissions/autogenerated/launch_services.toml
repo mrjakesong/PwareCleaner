@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-launch-services"
+description = "Enables the launch_services command without any pre-configured scope."
+commands.allow = ["launch_services"]
+
+[[permission]]
+identifier = "deny-launch-services"
+description = "Denies the launch_services command without any pre-configured scope."
+commands.deny = ["launch_services"]

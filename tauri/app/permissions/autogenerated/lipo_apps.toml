@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-lipo-apps"
+description = "Enables the lipo_apps command without any pre-configured scope."
+commands.allow = ["lipo_apps"]
+
+[[permission]]
+identifier = "deny-lipo-apps"
+description = "Denies the lipo_apps command without any pre-configured scope."
+commands.deny = ["lipo_apps"]

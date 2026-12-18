@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-remove-package-files"
+description = "Enables the remove_package_files command without any pre-configured scope."
+commands.allow = ["remove_package_files"]
+
+[[permission]]
+identifier = "deny-remove-package-files"
+description = "Denies the remove_package_files command without any pre-configured scope."
+commands.deny = ["remove_package_files"]

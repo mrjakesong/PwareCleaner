@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-brew-analytics"
+description = "Enables the brew_analytics command without any pre-configured scope."
+commands.allow = ["brew_analytics"]
+
+[[permission]]
+identifier = "deny-brew-analytics"
+description = "Denies the brew_analytics command without any pre-configured scope."
+commands.deny = ["brew_analytics"]

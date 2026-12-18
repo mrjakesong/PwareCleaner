@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-uses-twelve-hour-clock"
+description = "Enables the uses_twelve_hour_clock command without any pre-configured scope."
+commands.allow = ["uses_twelve_hour_clock"]
+
+[[permission]]
+identifier = "deny-uses-twelve-hour-clock"
+description = "Denies the uses_twelve_hour_clock command without any pre-configured scope."
+commands.deny = ["uses_twelve_hour_clock"]

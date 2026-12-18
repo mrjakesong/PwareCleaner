@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-export-updater-debug-log"
+description = "Enables the export_updater_debug_log command without any pre-configured scope."
+commands.allow = ["export_updater_debug_log"]
+
+[[permission]]
+identifier = "deny-export-updater-debug-log"
+description = "Denies the export_updater_debug_log command without any pre-configured scope."
+commands.deny = ["export_updater_debug_log"]

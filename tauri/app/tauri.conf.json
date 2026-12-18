@@ -1,0 +1,79 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "PwareCleaner",
+  "mainBinaryName": "PwareCleaner",
+  "version": "1.0.0",
+  "identifier": "com.mrjakesong.PwareCleaner",
+  "build": {
+    "frontendDist": "../ui/dist",
+    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "PwareCleaner",
+        "width": 1100,
+        "height": 720,
+        "minWidth": 900,
+        "minHeight": 650,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 20, "y": 28 }
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data: pware: http://pware.localhost; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "app"
+    ],
+    "category": "Utility",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/Glass.icon"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "14.0",
+      "hardenedRuntime": true,
+      "files": {
+        "MacOS/PwareCleanerHelper": "../target/release/pware-helper",
+        "MacOS/PwareCleanerSentinel": "../target/release/pware-sentinel",
+        "Library/LaunchDaemons/com.mrjakesong.PwareCleaner.Helper.plist": "../launchd/com.mrjakesong.PwareCleaner.Helper.plist",
+        "Library/LaunchAgents/com.mrjakesong.PwareCleaner.Sentinel.plist": "../launchd/com.mrjakesong.PwareCleaner.Sentinel.plist",
+        "PlugIns/FinderOpen.appex": "../target/native/FinderOpen.appex",
+        "Resources/askpass.sh": "resources/askpass.sh",
+        "Resources/de.lproj/ServicesMenu.strings": "lproj/de.lproj/ServicesMenu.strings",
+        "Resources/es.lproj/ServicesMenu.strings": "lproj/es.lproj/ServicesMenu.strings",
+        "Resources/fr.lproj/ServicesMenu.strings": "lproj/fr.lproj/ServicesMenu.strings",
+        "Resources/hr.lproj/ServicesMenu.strings": "lproj/hr.lproj/ServicesMenu.strings",
+        "Resources/id.lproj/ServicesMenu.strings": "lproj/id.lproj/ServicesMenu.strings",
+        "Resources/it.lproj/ServicesMenu.strings": "lproj/it.lproj/ServicesMenu.strings",
+        "Resources/ja.lproj/ServicesMenu.strings": "lproj/ja.lproj/ServicesMenu.strings",
+        "Resources/ko.lproj/ServicesMenu.strings": "lproj/ko.lproj/ServicesMenu.strings",
+        "Resources/pl.lproj/ServicesMenu.strings": "lproj/pl.lproj/ServicesMenu.strings",
+        "Resources/pt-BR.lproj/ServicesMenu.strings": "lproj/pt-BR.lproj/ServicesMenu.strings",
+        "Resources/pt-PT.lproj/ServicesMenu.strings": "lproj/pt-PT.lproj/ServicesMenu.strings",
+        "Resources/ru.lproj/ServicesMenu.strings": "lproj/ru.lproj/ServicesMenu.strings",
+        "Resources/sk.lproj/ServicesMenu.strings": "lproj/sk.lproj/ServicesMenu.strings",
+        "Resources/sl.lproj/ServicesMenu.strings": "lproj/sl.lproj/ServicesMenu.strings",
+        "Resources/sv.lproj/ServicesMenu.strings": "lproj/sv.lproj/ServicesMenu.strings",
+        "Resources/tr.lproj/ServicesMenu.strings": "lproj/tr.lproj/ServicesMenu.strings",
+        "Resources/uk.lproj/ServicesMenu.strings": "lproj/uk.lproj/ServicesMenu.strings",
+        "Resources/vi.lproj/ServicesMenu.strings": "lproj/vi.lproj/ServicesMenu.strings",
+        "Resources/zh-HK.lproj/ServicesMenu.strings": "lproj/zh-HK.lproj/ServicesMenu.strings",
+        "Resources/zh-Hans.lproj/ServicesMenu.strings": "lproj/zh-Hans.lproj/ServicesMenu.strings",
+        "Resources/zh-Hant.lproj/ServicesMenu.strings": "lproj/zh-Hant.lproj/ServicesMenu.strings"
+      }
+    }
+  }
+}

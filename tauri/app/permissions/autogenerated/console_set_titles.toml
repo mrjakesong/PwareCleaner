@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-console-set-titles"
+description = "Enables the console_set_titles command without any pre-configured scope."
+commands.allow = ["console_set_titles"]
+
+[[permission]]
+identifier = "deny-console-set-titles"
+description = "Denies the console_set_titles command without any pre-configured scope."
+commands.deny = ["console_set_titles"]

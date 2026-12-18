@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-brew-tap-packages"
+description = "Enables the brew_tap_packages command without any pre-configured scope."
+commands.allow = ["brew_tap_packages"]
+
+[[permission]]
+identifier = "deny-brew-tap-packages"
+description = "Denies the brew_tap_packages command without any pre-configured scope."
+commands.deny = ["brew_tap_packages"]

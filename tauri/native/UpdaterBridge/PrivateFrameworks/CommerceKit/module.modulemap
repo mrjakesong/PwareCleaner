@@ -1,0 +1,8 @@
+//  Modified from Pearcleaner for PwareCleaner.
+
+module CommerceKit [system] [no_undeclared_includes] {
+	requires macos, objc
+	use StoreFoundation
+	umbrella header "CommerceKit.h"
+	export *
+}

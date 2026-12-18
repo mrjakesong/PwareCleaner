@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-brew-autoupdate-set-enabled"
+description = "Enables the brew_autoupdate_set_enabled command without any pre-configured scope."
+commands.allow = ["brew_autoupdate_set_enabled"]
+
+[[permission]]
+identifier = "deny-brew-autoupdate-set-enabled"
+description = "Denies the brew_autoupdate_set_enabled command without any pre-configured scope."
+commands.deny = ["brew_autoupdate_set_enabled"]

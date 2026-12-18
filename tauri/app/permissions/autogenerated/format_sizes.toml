@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-format-sizes"
+description = "Enables the format_sizes command without any pre-configured scope."
+commands.allow = ["format_sizes"]
+
+[[permission]]
+identifier = "deny-format-sizes"
+description = "Denies the format_sizes command without any pre-configured scope."
+commands.deny = ["format_sizes"]

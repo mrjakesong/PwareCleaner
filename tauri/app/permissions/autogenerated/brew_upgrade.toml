@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-brew-upgrade"
+description = "Enables the brew_upgrade command without any pre-configured scope."
+commands.allow = ["brew_upgrade"]
+
+[[permission]]
+identifier = "deny-brew-upgrade"
+description = "Denies the brew_upgrade command without any pre-configured scope."
+commands.deny = ["brew_upgrade"]

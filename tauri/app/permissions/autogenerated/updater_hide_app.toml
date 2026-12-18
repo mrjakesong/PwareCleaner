@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-updater-hide-app"
+description = "Enables the updater_hide_app command without any pre-configured scope."
+commands.allow = ["updater_hide_app"]
+
+[[permission]]
+identifier = "deny-updater-hide-app"
+description = "Denies the updater_hide_app command without any pre-configured scope."
+commands.deny = ["updater_hide_app"]

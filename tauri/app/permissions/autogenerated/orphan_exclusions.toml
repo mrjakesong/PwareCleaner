@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-orphan-exclusions"
+description = "Enables the orphan_exclusions command without any pre-configured scope."
+commands.allow = ["orphan_exclusions"]
+
+[[permission]]
+identifier = "deny-orphan-exclusions"
+description = "Denies the orphan_exclusions command without any pre-configured scope."
+commands.deny = ["orphan_exclusions"]

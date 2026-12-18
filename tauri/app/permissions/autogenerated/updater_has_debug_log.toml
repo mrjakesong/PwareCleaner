@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-updater-has-debug-log"
+description = "Enables the updater_has_debug_log command without any pre-configured scope."
+commands.allow = ["updater_has_debug_log"]
+
+[[permission]]
+identifier = "deny-updater-has-debug-log"
+description = "Denies the updater_has_debug_log command without any pre-configured scope."
+commands.deny = ["updater_has_debug_log"]

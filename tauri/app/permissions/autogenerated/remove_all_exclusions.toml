@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-remove-all-exclusions"
+description = "Enables the remove_all_exclusions command without any pre-configured scope."
+commands.allow = ["remove_all_exclusions"]
+
+[[permission]]
+identifier = "deny-remove-all-exclusions"
+description = "Denies the remove_all_exclusions command without any pre-configured scope."
+commands.deny = ["remove_all_exclusions"]

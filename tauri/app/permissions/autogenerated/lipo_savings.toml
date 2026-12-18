@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-lipo-savings"
+description = "Enables the lipo_savings command without any pre-configured scope."
+commands.allow = ["lipo_savings"]
+
+[[permission]]
+identifier = "deny-lipo-savings"
+description = "Denies the lipo_savings command without any pre-configured scope."
+commands.deny = ["lipo_savings"]

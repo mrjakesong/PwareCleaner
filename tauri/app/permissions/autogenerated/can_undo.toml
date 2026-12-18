@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-can-undo"
+description = "Enables the can_undo command without any pre-configured scope."
+commands.allow = ["can_undo"]
+
+[[permission]]
+identifier = "deny-can-undo"
+description = "Denies the can_undo command without any pre-configured scope."
+commands.deny = ["can_undo"]

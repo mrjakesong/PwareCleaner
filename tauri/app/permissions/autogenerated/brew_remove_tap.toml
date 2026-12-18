@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-brew-remove-tap"
+description = "Enables the brew_remove_tap command without any pre-configured scope."
+commands.allow = ["brew_remove_tap"]
+
+[[permission]]
+identifier = "deny-brew-remove-tap"
+description = "Denies the brew_remove_tap command without any pre-configured scope."
+commands.deny = ["brew_remove_tap"]

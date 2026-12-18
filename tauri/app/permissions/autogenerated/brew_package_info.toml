@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-brew-package-info"
+description = "Enables the brew_package_info command without any pre-configured scope."
+commands.allow = ["brew_package_info"]
+
+[[permission]]
+identifier = "deny-brew-package-info"
+description = "Denies the brew_package_info command without any pre-configured scope."
+commands.deny = ["brew_package_info"]

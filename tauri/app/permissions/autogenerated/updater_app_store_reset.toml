@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-updater-app-store-reset"
+description = "Enables the updater_app_store_reset command without any pre-configured scope."
+commands.allow = ["updater_app_store_reset"]
+
+[[permission]]
+identifier = "deny-updater-app-store-reset"
+description = "Denies the updater_app_store_reset command without any pre-configured scope."
+commands.deny = ["updater_app_store_reset"]

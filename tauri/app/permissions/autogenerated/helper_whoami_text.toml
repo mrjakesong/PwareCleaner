@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-helper-whoami-text"
+description = "Enables the helper_whoami_text command without any pre-configured scope."
+commands.allow = ["helper_whoami_text"]
+
+[[permission]]
+identifier = "deny-helper-whoami-text"
+description = "Denies the helper_whoami_text command without any pre-configured scope."
+commands.deny = ["helper_whoami_text"]

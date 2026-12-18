@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-languages"
+description = "Enables the app_languages command without any pre-configured scope."
+commands.allow = ["app_languages"]
+
+[[permission]]
+identifier = "deny-app-languages"
+description = "Denies the app_languages command without any pre-configured scope."
+commands.deny = ["app_languages"]

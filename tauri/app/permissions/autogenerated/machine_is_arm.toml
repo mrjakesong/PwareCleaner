@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-machine-is-arm"
+description = "Enables the machine_is_arm command without any pre-configured scope."
+commands.allow = ["machine_is_arm"]
+
+[[permission]]
+identifier = "deny-machine-is-arm"
+description = "Denies the machine_is_arm command without any pre-configured scope."
+commands.deny = ["machine_is_arm"]

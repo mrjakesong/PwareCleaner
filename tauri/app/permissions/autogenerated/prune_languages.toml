@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prune-languages"
+description = "Enables the prune_languages command without any pre-configured scope."
+commands.allow = ["prune_languages"]
+
+[[permission]]
+identifier = "deny-prune-languages"
+description = "Denies the prune_languages command without any pre-configured scope."
+commands.deny = ["prune_languages"]

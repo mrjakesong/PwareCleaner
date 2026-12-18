@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-brew-uninstall"
+description = "Enables the brew_uninstall command without any pre-configured scope."
+commands.allow = ["brew_uninstall"]
+
+[[permission]]
+identifier = "deny-brew-uninstall"
+description = "Denies the brew_uninstall command without any pre-configured scope."
+commands.deny = ["brew_uninstall"]

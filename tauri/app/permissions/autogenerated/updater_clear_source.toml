@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-updater-clear-source"
+description = "Enables the updater_clear_source command without any pre-configured scope."
+commands.allow = ["updater_clear_source"]
+
+[[permission]]
+identifier = "deny-updater-clear-source"
+description = "Denies the updater_clear_source command without any pre-configured scope."
+commands.deny = ["updater_clear_source"]

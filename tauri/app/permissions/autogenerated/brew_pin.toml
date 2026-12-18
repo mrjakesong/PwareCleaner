@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-brew-pin"
+description = "Enables the brew_pin command without any pre-configured scope."
+commands.allow = ["brew_pin"]
+
+[[permission]]
+identifier = "deny-brew-pin"
+description = "Denies the brew_pin command without any pre-configured scope."
+commands.deny = ["brew_pin"]

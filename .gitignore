@@ -1,0 +1,12 @@
+.DS_Store
+.claude
+
+## The app (tauri/)
+tauri/target
+tauri/node_modules/
+tauri/app/gen/
+tauri/ui/dist/
+# Swift Package Manager, for the bridge to Sparkle and the App Store (tauri/native/UpdaterBridge).
+.build/
+# Written by SwiftPM at each build of the bridge; Sparkle is pinned with exact: in Package.swift.
+tauri/native/UpdaterBridge/Package.resolved

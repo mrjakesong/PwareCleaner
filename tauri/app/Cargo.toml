@@ -1,0 +1,31 @@
+[package]
+name = "pwarecleaner"
+version = "1.0.0"
+edition.workspace = true
+publish.workspace = true
+description = "PwareCleaner (Rust + Tauri)"
+
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tauri = { version = "2.13.1", features = [] }
+pware-core = { path = "../core" }
+plist = "1.10.5"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", features = ["NSString", "NSError", "NSArray", "NSDictionary", "NSURL", "NSValue", "NSData", "NSGeometry", "NSByteCountFormatter", "NSFormatter", "NSObjCRuntime", "NSDate", "NSDateFormatter", "NSLocale", "NSEnumerator", "NSFileManager", "NSProcessInfo", "NSBundle", "NSPathUtilities"] }
+objc2-service-management = "0.3.2"
+pware-xpc = { path = "../xpc" }
+pware-mac = { path = "../mac" }
+pware-helper = { path = "../helper" }
+core-foundation = "0.10.1"
+core-foundation-sys = "0.8.7"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "libc", "NSRunningApplication", "NSApplication", "NSResponder", "NSPasteboard", "NSPasteboardItem", "NSAlert", "NSButton", "NSControl", "NSView", "NSOpenPanel", "NSSavePanel", "NSPanel", "NSWindow", "NSSecureTextField", "NSTextField", "NSText", "NSImage", "NSBitmapImageRep", "NSImageRep", "NSWorkspace", "NSFontDescriptor", "NSGraphicsContext", "objc2-core-graphics", "objc2-core-foundation"] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGImage"] }
+libc = "0.2.191"
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+serde_json = "1.0.157"

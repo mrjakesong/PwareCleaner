@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-brew-update"
+description = "Enables the brew_update command without any pre-configured scope."
+commands.allow = ["brew_update"]
+
+[[permission]]
+identifier = "deny-brew-update"
+description = "Denies the brew_update command without any pre-configured scope."
+commands.deny = ["brew_update"]

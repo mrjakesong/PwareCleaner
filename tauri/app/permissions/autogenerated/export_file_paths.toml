@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-export-file-paths"
+description = "Enables the export_file_paths command without any pre-configured scope."
+commands.allow = ["export_file_paths"]
+
+[[permission]]
+identifier = "deny-export-file-paths"
+description = "Denies the export_file_paths command without any pre-configured scope."
+commands.deny = ["export_file_paths"]

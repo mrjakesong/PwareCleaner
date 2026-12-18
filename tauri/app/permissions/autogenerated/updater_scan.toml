@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-updater-scan"
+description = "Enables the updater_scan command without any pre-configured scope."
+commands.allow = ["updater_scan"]
+
+[[permission]]
+identifier = "deny-updater-scan"
+description = "Denies the updater_scan command without any pre-configured scope."
+commands.deny = ["updater_scan"]

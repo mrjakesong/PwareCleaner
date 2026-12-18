@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-drop-app-folders"
+description = "Enables the drop_app_folders command without any pre-configured scope."
+commands.allow = ["drop_app_folders"]
+
+[[permission]]
+identifier = "deny-drop-app-folders"
+description = "Denies the drop_app_folders command without any pre-configured scope."
+commands.deny = ["drop_app_folders"]

@@ -1,0 +1,274 @@
+//! The command line of the app (port of PwareCleaner/Logic/CLI.swift): the same commands,
+//! messages and exit codes. `ask-password` comes with Homebrew (plan step 5).
+
+use std::io::{BufRead, IsTerminal, Write};
+
+use pware_core::app_protection::{self, automatic_selection, excluding_user_content, needs_explicit_selection, LooseSpotlightMatches, Protection};
+
+use crate::removal;
+use crate::searches::{self, Settings};
+
+pub const COMMANDS: &[&str] = &["list", "list-orphaned", "uninstall", "uninstall-all", "remove-orphaned", "helper", "--help", "-h", "help"];
+
+const USAGE: &str = "OVERVIEW: Command-line interface for the PwareCleaner app
+
+USAGE: pwarecleaner <subcommand>
+
+SUBCOMMANDS:
+  list <path>                     List application files available for uninstall at the specified path
+  list-orphaned                   List orphaned files available for removal
+  uninstall <path> [--force]      Uninstall only the application bundle at the specified path
+  uninstall-all <path> [--force]  Uninstall application bundle and ALL related files at the specified path
+  remove-orphaned [--yes]         Remove ALL orphaned files (To ignore files, add them to the exception list within PwareCleaner settings)
+  helper [enable|disable]         Manage privileged helper tool status
+";
+
+/// Runs one command; returns the exit code.
+pub fn run(args: &[String]) -> i32 {
+    let flag = |name: &str| args.iter().skip(1).any(|a| a == name);
+    let argument = || args.iter().skip(1).find(|a| !a.starts_with("--")).cloned();
+    match args.first().map(String::as_str) {
+        Some("list") => with_path(argument(), list),
+        Some("list-orphaned") => list_orphaned(),
+        Some("uninstall") => with_path(argument(), |p| uninstall(p, flag("--force"), false)),
+        Some("uninstall-all") => with_path(argument(), |p| uninstall(p, flag("--force"), true)),
+        Some("remove-orphaned") => remove_orphaned(flag("--yes")),
+        Some("helper") => helper(argument().as_deref()),
+        _ => {
+            print!("{USAGE}");
+            0
+        }
+    }
+}
+
+fn with_path(path: Option<String>, command: impl FnOnce(&str) -> i32) -> i32 {
+    match path {
+        Some(path) => command(&pware_core::paths::standardized(&path)),
+        None => {
+            eprintln!("Error: Missing expected argument '<path>'\n\n{USAGE}");
+            64
+        }
+    }
+}
+
+fn list(path: &str) -> i32 {
+    let settings = Settings::load(&searches::home());
+    match searches::find_files(path, &settings) {
+        Ok((_, found)) => {
+            for file in &found.paths {
+                println!("{file}");
+            }
+            println!("\nFound {} application files.\n", found.paths.len());
+            0
+        }
+        Err(_) => {
+            println!("Error: Invalid path or unable to fetch app info at path: {path}\n");
+            1
+        }
+    }
+}
+
+fn orphaned(settings: &Settings) -> Result<Vec<String>, i32> {
+    searches::orphans_with(settings).map_err(|error| {
+        println!("Error: {error}.");
+        println!("The orphaned files search needs the list of installed apps, nothing was searched.\n");
+        1
+    })
+}
+
+fn list_orphaned() -> i32 {
+    let settings = Settings::load(&searches::home());
+    match orphaned(&settings) {
+        Ok(found) => {
+            for file in &found {
+                println!("{file}");
+            }
+            println!("\nFound {} orphaned files.\n", found.len());
+            0
+        }
+        Err(code) => code,
+    }
+}
+
+/// The command line refuses what the app refuses: the apps of macOS, the apps protected in
+/// the settings, and a running app while running apps are protected (unless --force). An app
+/// already in the Trash was put there by the user and is not refused for its protection.
+fn refusal(app: &pware_core::app_list::AppInfo, settings: &Settings, force: bool) -> Option<String> {
+    if !app.path.contains("/.Trash/") {
+        let resolved = app_protection::resolved_path(&app.path);
+        match app_protection::app_protection(&resolved, &app.bundle_identifier, &settings.protected_apps) {
+            Protection::None => {}
+            Protection::MacOs => return Some(format!("Error: {} is protected by macOS and cannot be removed.", app.app_name)),
+            Protection::User => {
+                return Some(format!(
+                    "Error: {} is protected. Take it off the protected apps in PwareCleaner's Settings > General to remove it.",
+                    app.app_name
+                ))
+            }
+        }
+    }
+    (!force && settings.protect_running_apps && removal::is_running(&app.bundle_identifier))
+        .then(|| format!("Error: {} is running. Quit it first, or run the command again with --force.", app.app_name))
+}
+
+fn protected_without_helper(files: &[String]) -> Vec<String> {
+    if crate::services::services_status().helper_enabled() {
+        return Vec::new();
+    }
+    files
+        .iter()
+        .filter(|f| std::ffi::CString::new(f.as_str()).is_ok_and(|c| unsafe { libc::access(c.as_ptr(), libc::W_OK) } != 0))
+        .cloned()
+        .collect()
+}
+
+fn uninstall(path: &str, force: bool, all: bool) -> i32 {
+    let home = searches::home();
+    let settings = Settings::load(&home);
+    let found = if all {
+        searches::find_files(path, &settings).map(|(app, found)| (app, Some(found))).map_err(|_| ())
+    } else {
+        pware_core::app_list::app_info_from_bundle(path, &home, &pware_mac::MacSystem).map(|app| (app, None)).ok_or(())
+    };
+    let Ok((app, found)) = found else {
+        println!("Error: Invalid path or unable to fetch app info at path: {path}\n");
+        return 1;
+    };
+    if let Some(message) = refusal(&app, &settings, force) {
+        println!("{message}");
+        return 1;
+    }
+    let to_remove: Vec<String> = match &found {
+        None => vec![app.path.clone()],
+        Some(found) => {
+            let protected = protected_without_helper(&found.paths);
+            if !protected.is_empty() {
+                println!("Protected files detected. Please run this command with sudo:\n");
+                println!("sudo pwarecleaner uninstall-all {path}");
+                println!("\nProtected files:\n");
+                for file in protected {
+                    println!("{file}");
+                }
+                return 1;
+            }
+            // Same selection as the app: the app bundle itself, even on the Desktop or in
+            // Downloads, but no personal folder and no shared app-group data.
+            let loose = LooseSpotlightMatches::default();
+            loose.record(&found.loose, &found.confirmed);
+            let selection = automatic_selection(&found.paths, &app.path, &home, &loose);
+            for file in found.paths.iter().filter(|f| !selection.contains(*f)) {
+                println!("Skipped (personal folder, shared app-group data, or another app's file found only by Spotlight; delete manually if needed): {file}");
+            }
+            selection.into_iter().collect()
+        }
+    };
+    removal::quit_running_app(&app.bundle_identifier);
+    let done = removal::remove(&to_remove, Some(&app.app_name), &settings.app_folders, true);
+    match (done.error, all) {
+        (None, false) => println!("Application deleted successfully.\n"),
+        (None, true) => println!("The application and related files have been deleted successfully.\n"),
+        (Some(error), false) => {
+            eprintln!("{error}");
+            println!("Failed to delete application.\n");
+            return 1;
+        }
+        (Some(error), true) => {
+            eprintln!("{error}");
+            println!("Failed to delete some files, they might be protected or in use.\n");
+            return 1;
+        }
+    }
+    0
+}
+
+fn remove_orphaned(yes: bool) -> i32 {
+    let home = searches::home();
+    let settings = Settings::load(&home);
+    let found = match orphaned(&settings) {
+        Ok(found) => found,
+        Err(code) => return code,
+    };
+    if found.is_empty() {
+        println!("No orphaned files found.\n");
+        return 0;
+    }
+    let protected = protected_without_helper(&found);
+    if !protected.is_empty() {
+        println!("Protected files detected. Please run this command with sudo:\n");
+        println!("sudo pwarecleaner remove-orphaned");
+        println!("\nProtected files:\n");
+        for file in protected {
+            println!("{file}");
+        }
+        return 1;
+    }
+    let loose = LooseSpotlightMatches::default();
+    for file in found.iter().filter(|f| needs_explicit_selection(f, &home, &loose)) {
+        println!("Skipped (personal or shared app-group folder, delete manually if needed): {file}");
+    }
+    let to_remove: Vec<String> = excluding_user_content(&found, &home, &loose).into_iter().collect();
+    if to_remove.is_empty() {
+        println!("Nothing to remove.\n");
+        return 0;
+    }
+    for file in &to_remove {
+        println!("{file}");
+    }
+    if !yes {
+        if !std::io::stdin().is_terminal() {
+            println!("\nRefusing to remove {} orphaned files without confirmation.", to_remove.len());
+            println!("Check the list above, then run again with --yes.\n");
+            return 1;
+        }
+        print!("\nMove these {} orphaned files to the Trash? [y/N] ", to_remove.len());
+        let _ = std::io::stdout().flush();
+        let mut answer = String::new();
+        let _ = std::io::stdin().lock().read_line(&mut answer);
+        if !matches!(answer.trim().to_lowercase().as_str(), "y" | "yes") {
+            println!("Cancelled, nothing was removed.\n");
+            return 1;
+        }
+    }
+    let done = removal::remove(&to_remove, None, &settings.app_folders, true);
+    match done.error {
+        None => {
+            println!("Orphaned files have been deleted successfully.\n");
+            0
+        }
+        Some(error) => {
+            eprintln!("{error}");
+            println!("Failed to delete some orphaned files.\n");
+            1
+        }
+    }
+}
+
+fn helper_is_enabled() -> bool {
+    crate::services::mac::whoami().is_ok_and(|who| who.is_root())
+}
+
+fn helper(action: Option<&str>) -> i32 {
+    let Some(action) = action.map(str::to_lowercase) else {
+        println!("{}", if helper_is_enabled() { "Enabled" } else { "Disabled" });
+        return 0;
+    };
+    if action != "enable" && action != "disable" {
+        println!("Error: Invalid action. Use 'enable', 'disable', or omit for status.\n");
+        return 1;
+    }
+    let enable = action == "enable";
+    if helper_is_enabled() == enable {
+        println!("Privileged helper is already {}.\n", if enable { "enabled" } else { "disabled" });
+        return 0;
+    }
+    let which = crate::services::Which::Helper;
+    let result = if enable { crate::services::register_service(which) } else { crate::services::unregister_service(which) };
+    if result.is_ok() && helper_is_enabled() == enable {
+        println!("Privileged helper {} successfully.\n", if enable { "enabled" } else { "disabled" });
+        0
+    } else {
+        let reason = result.err().unwrap_or_else(|| format!("Failed to {action} privileged helper"));
+        println!("Error: {reason}\n");
+        1
+    }
+}

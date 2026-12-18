@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-brew-details"
+description = "Enables the brew_details command without any pre-configured scope."
+commands.allow = ["brew_details"]
+
+[[permission]]
+identifier = "deny-brew-details"
+description = "Denies the brew_details command without any pre-configured scope."
+commands.deny = ["brew_details"]

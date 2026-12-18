@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-updater-update-all"
+description = "Enables the updater_update_all command without any pre-configured scope."
+commands.allow = ["updater_update_all"]
+
+[[permission]]
+identifier = "deny-updater-update-all"
+description = "Denies the updater_update_all command without any pre-configured scope."
+commands.deny = ["updater_update_all"]

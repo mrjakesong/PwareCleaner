@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-plugin-related-files"
+description = "Enables the plugin_related_files command without any pre-configured scope."
+commands.allow = ["plugin_related_files"]
+
+[[permission]]
+identifier = "deny-plugin-related-files"
+description = "Denies the plugin_related_files command without any pre-configured scope."
+commands.deny = ["plugin_related_files"]

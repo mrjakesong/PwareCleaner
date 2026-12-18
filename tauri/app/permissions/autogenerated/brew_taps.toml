@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-brew-taps"
+description = "Enables the brew_taps command without any pre-configured scope."
+commands.allow = ["brew_taps"]
+
+[[permission]]
+identifier = "deny-brew-taps"
+description = "Denies the brew_taps command without any pre-configured scope."
+commands.deny = ["brew_taps"]

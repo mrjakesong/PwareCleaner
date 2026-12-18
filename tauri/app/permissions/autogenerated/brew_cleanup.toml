@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-brew-cleanup"
+description = "Enables the brew_cleanup command without any pre-configured scope."
+commands.allow = ["brew_cleanup"]
+
+[[permission]]
+identifier = "deny-brew-cleanup"
+description = "Denies the brew_cleanup command without any pre-configured scope."
+commands.deny = ["brew_cleanup"]
