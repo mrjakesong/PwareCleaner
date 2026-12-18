@@ -107,6 +107,9 @@ pub fn run() -> Value {
         format!("{back:?}"),
     );
 
+    // The command line link as it is before the refused requests (it may be installed):
+    // they must leave it as it was, not point it elsewhere.
+    let cli_link_before = std::fs::read_link(CLI_LINK).ok();
     // Requests the helper must refuse.
     let refusals: Vec<(&str, Fill)> = vec![
         ("a system file to the Trash", Box::new(|r: &pware_xpc::Message| {
@@ -150,7 +153,12 @@ pub fn run() -> Value {
         let (ok, detail) = refused(helper_request(fill));
         report.check(&format!("refused: {name}"), ok, detail);
     }
-    report.check("refused requests changed nothing", exists(&item) && exists("/private/etc/hosts") && !exists(CLI_LINK), "");
+    let cli_link_after = std::fs::read_link(CLI_LINK).ok();
+    report.check(
+        "refused requests changed nothing",
+        exists(&item) && exists("/private/etc/hosts") && cli_link_after == cli_link_before,
+        format!("command line link: {cli_link_before:?} → {cli_link_after:?}"),
+    );
 
     // Thinning a fake app of the scratch folder.
     let app = format!("{scratch}/Fake.app");
