@@ -14,6 +14,25 @@
 
   let open = $state(false);
   let root: HTMLSpanElement | undefined = $state();
+  let popover: HTMLDivElement | undefined = $state();
+  /** The popover opens under the button, centred on it. Near an edge of the window it would be
+   * cut ("View Error" sits at the bottom of the list): it then opens above, and moves sideways
+   * by `shift` to stay in the window. */
+  let above = $state(false);
+  let shift = $state(0);
+  const MARGIN = 8;
+
+  $effect(() => {
+    if (!open || !popover || !root) return;
+    const button = root.getBoundingClientRect();
+    // offsetWidth and offsetHeight: the size without the move applied below.
+    const width = popover.offsetWidth;
+    const height = popover.offsetHeight;
+    const below = button.bottom + MARGIN + height <= window.innerHeight - MARGIN;
+    above = !below && button.top - MARGIN - height >= MARGIN;
+    const left = button.left + button.width / 2 - width / 2;
+    shift = Math.max(MARGIN - left, Math.min(0, window.innerWidth - MARGIN - (left + width)));
+  });
 
   $effect(() => {
     if (!open) return;
@@ -42,7 +61,7 @@
   </button>
   {#if open}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div class="popover" onclick={(event) => event.stopPropagation()}>
+    <div class="popover" class:above bind:this={popover} style:--shift="{shift}px" onclick={(event) => event.stopPropagation()}>
       <p>{text}</p>
       {@render extra?.()}
     </div>
@@ -74,7 +93,7 @@
     position: absolute;
     top: calc(100% + 8px);
     left: 50%;
-    transform: translateX(-50%);
+    transform: translateX(calc(-50% + var(--shift, 0px)));
     z-index: 100;
     width: 300px;
     padding: 16px;
@@ -92,8 +111,14 @@
     white-space: normal;
     cursor: default;
   }
+  .popover.above {
+    top: auto;
+    bottom: calc(100% + 8px);
+  }
   p {
     margin: 0;
     text-align: center;
+    /* A text in two paragraphs ("View Error") keeps its blank line. */
+    white-space: pre-line;
   }
 </style>

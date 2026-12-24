@@ -224,7 +224,8 @@
       void updateUndoItems();
       drop(result.gone);
       if (!result.error) consoleLine("Orphans", `✓ Completed deletion of ${result.gone.length} orphaned file(s)`);
-      selected = new Set();
+      // After a failure, what could not be removed stays ticked (`drop`), ready to be tried again.
+      if (!result.error) selected = new Set();
       trashError = result.error ? { noFullDiskAccess: result.noFullDiskAccess } : null;
     } catch (error) {
       console.error(error);
@@ -579,6 +580,9 @@
     gap: 10px;
     padding: 8px 14px;
     z-index: 30;
+    /* Placed at left: 50%, the bar is laid out in the half that remains: without this its
+       texts wrap long before it reaches the edges of the page. */
+    white-space: nowrap;
   }
   .actions button {
     display: flex;
