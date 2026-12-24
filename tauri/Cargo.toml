@@ -1,4 +1,4 @@
-# Rust + Tauri rewrite of PwareCleaner (step 0: feasibility proof).
+# PwareCleaner: the app (Rust, Tauri and Svelte), its privileged helper, Sentinel and their shared code.
 [workspace]
 resolver = "2"
 members = ["app", "core", "helper", "mac", "sentinel", "xpc"]
