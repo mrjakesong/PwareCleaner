@@ -218,8 +218,11 @@ fn sizes(paths: &[String]) -> Vec<i64> {
     let workers = std::thread::available_parallelism().map_or(4, |n| n.get()).min(8);
     let chunk = paths.len().div_ceil(workers).max(1);
     std::thread::scope(|scope| {
-        let handles: Vec<_> = paths.chunks(chunk).map(|part| scope.spawn(move || part.iter().map(|p| size(p)).collect::<Vec<i64>>())).collect();
-        handles.into_iter().flat_map(|h| h.join().unwrap_or_default()).collect()
+        let handles: Vec<_> =
+            paths.chunks(chunk).map(|part| (part.len(), scope.spawn(move || part.iter().map(|p| size(p)).collect::<Vec<i64>>()))).collect();
+        // A part that could not be measured counts for nothing, and keeps its place: without
+        // its sizes, those of the next parts would go to the wrong files.
+        handles.into_iter().flat_map(|(count, h)| h.join().unwrap_or_else(|_| vec![0; count])).collect()
     })
 }
 
@@ -332,6 +335,14 @@ pub async fn remove_app_files(
 ) -> Result<Removed, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let settings = Settings::load(&home());
+        // Checked here too, whatever the window asked before (`confirm_removal`): nothing of a
+        // protected app or of an app of macOS is removed.
+        if !path.contains(".Trash")
+            && !matches!(app_protection(&app_protection::resolved_path(&path), &bundle_identifier, &settings.protected_apps), Protection::None)
+        {
+            pware_helper::log(&format!("Removal refused, protected app: {path}"));
+            return Removed { gone: Vec::new(), app_removed: false, error: Some(format!("{name} is protected and cannot be removed.")), no_full_disk_access: false };
+        }
         crate::removal::quit_running_app(&bundle_identifier);
         let done = crate::removal::remove(&files, Some(&name), &settings.app_folders, false);
         crate::ui_history::removed(&app, &done);

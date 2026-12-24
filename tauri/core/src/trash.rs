@@ -121,6 +121,31 @@ pub fn restored_bundle_folder(pairs: &[FilePair]) -> Option<String> {
     name.contains('_').then(|| folder.to_string())
 }
 
+/// The commands run as root, behind the administrator password, when neither the helper nor
+/// the app itself can make the moves: the folder to create first, each move, the folder to
+/// remove once empty. The script ends with 1 when a step failed, the other steps still run.
+///
+/// A move is refused when something stands at its destination: `mv -n` puts the item *inside*
+/// a folder standing there (an app put back while a new copy of it is installed landed in the
+/// new copy's bundle) and answers 0 without moving anything when a file stands there.
+pub fn admin_move_script(moves: &[(String, String)], create: Option<&str>, remove_empty: Option<&str>) -> String {
+    let quoted = crate::self_update::shell_quoted;
+    let mut script = vec!["fail=0".to_string()];
+    if let Some(dir) = create {
+        script.push(format!("/bin/mkdir -p {} || fail=1", quoted(dir)));
+    }
+    for (source, destination) in moves {
+        let (from, to) = (quoted(source), quoted(destination));
+        let refused = quoted(&format!("{source}: {destination} already exists"));
+        script.push(format!("if [ -e {to} ] || [ -L {to} ]; then echo {refused}; fail=1; else /bin/mv -n {from} {to} || fail=1; fi"));
+    }
+    if let Some(dir) = remove_empty {
+        script.push(format!("/bin/rmdir {} || fail=1", quoted(dir)));
+    }
+    script.push("exit $fail".into());
+    script.join("; ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -185,6 +210,43 @@ mod tests {
         assert!(kept_by_macos(0x0008_0000), "restricted");
         assert!(!kept_by_macos(0), "no flag");
         assert!(!kept_by_macos(0x0000_0002 | 0x0000_8000), "uchg (the Finder's Locked, taken off) and hidden");
+    }
+
+    /// The script of the administrator password, run for real by /bin/sh (not as root).
+    #[test]
+    fn admin_script_never_moves_onto_or_into_what_is_there() {
+        let root = std::env::temp_dir().join(format!("pware-admin-script-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let at = |name: &str| root.join(name).to_str().unwrap().to_string();
+        std::fs::create_dir_all(at("from/It's an app.app")).unwrap();
+        std::fs::write(at("from/file"), b"new").unwrap();
+        std::fs::write(at("from/free"), b"free").unwrap();
+        // Already there: a folder (a new copy of the app) and a file.
+        std::fs::create_dir_all(at("to/It's an app.app")).unwrap();
+        std::fs::write(at("to/file"), b"old").unwrap();
+        let run = |script: &str| std::process::Command::new("/bin/sh").args(["-c", script]).output().unwrap();
+
+        let moves = vec![
+            (at("from/It's an app.app"), at("to/It's an app.app")),
+            (at("from/file"), at("to/file")),
+            (at("from/free"), at("new/free")),
+        ];
+        let done = run(&admin_move_script(&moves, Some(&at("new")), None));
+        assert_eq!(done.status.code(), Some(1), "two moves are refused");
+        let said = String::from_utf8_lossy(&done.stdout).to_string();
+        assert!(said.contains("It's an app.app already exists") && said.contains("to/file already exists"), "{said}");
+        assert!(std::path::Path::new(&at("from/It's an app.app")).exists(), "the app stays where it was");
+        assert!(!std::path::Path::new(&at("to/It's an app.app/It's an app.app")).exists(), "and is not put inside the other one");
+        assert_eq!(std::fs::read(at("to/file")).unwrap(), b"old");
+        assert_eq!(std::fs::read(at("from/file")).unwrap(), b"new");
+        assert_eq!(std::fs::read(at("new/free")).unwrap(), b"free", "the free move is made");
+
+        // Everything free: the moves are made, the emptied folder removed, the script ends with 0.
+        let back = vec![(at("new/free"), at("from/free"))];
+        let done = run(&admin_move_script(&back, None, Some(&at("new"))));
+        assert_eq!(done.status.code(), Some(0), "{}", String::from_utf8_lossy(&done.stderr));
+        assert!(std::path::Path::new(&at("from/free")).exists() && !std::path::Path::new(&at("new")).exists());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

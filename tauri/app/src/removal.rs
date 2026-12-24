@@ -182,8 +182,10 @@ fn remove_with(paths: &[String], app_name: Option<&str>, app_folders: &[String],
     drop(paused);
 
     // Moves are made one by one, so a failure can be partial: every item that reached the
-    // Trash keeps its way back.
-    let moved: Vec<FilePair> = if result.is_ok() { plan.pairs.clone() } else { plan.pairs.iter().filter(|p| exists(&p.trashed)).cloned().collect() };
+    // Trash keeps its way back. An item copied in part to the Trash of another volume, its
+    // original still in place, did not reach it.
+    let moved: Vec<FilePair> =
+        if result.is_ok() { plan.pairs.clone() } else { plan.pairs.iter().filter(|p| exists(&p.trashed) && !exists(&p.original)).cloned().collect() };
     if moved.is_empty() {
         // Nothing reached the Trash: no empty "<name>_<date>" folder is left there.
         let _ = std::fs::remove_dir(&plan.bundle_folder);
@@ -255,16 +257,7 @@ fn execute_moves(
         return move_in_process(moves, create, remove_empty).map_err(|e| format!("{prefix}: {e}"));
     }
     if !helper || refused_other_volume {
-        let mut script = vec!["fail=0".to_string()];
-        if let Some(dir) = create {
-            script.push(format!("/bin/mkdir -p {} || fail=1", shq(dir)));
-        }
-        script.extend(moves.iter().map(|(s, d)| format!("/bin/mv -n {} {} || fail=1", shq(s), shq(d))));
-        if let Some(dir) = remove_empty {
-            script.push(format!("/bin/rmdir {} || fail=1", shq(dir)));
-        }
-        script.push("exit $fail".into());
-        return run_with_admin_prompt(&script.join("; ")).map(|_| ()).map_err(|e| {
+        return run_with_admin_prompt(&pware_core::trash::admin_move_script(moves, create, remove_empty)).map(|_| ()).map_err(|e| {
             let hint = if is_restore && e.contains("Operation not permitted") { format!("\n{TRASH_CLOSED}") } else { String::new() };
             format!("{prefix}: {e}{hint}")
         });

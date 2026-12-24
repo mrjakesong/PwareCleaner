@@ -111,6 +111,15 @@ fn refusal(app: &pware_core::app_list::AppInfo, settings: &Settings, force: bool
         .then(|| format!("Error: {} is running. Quit it first, or run the command again with --force.", app.app_name))
 }
 
+/// A path as one word of a shell command: as it is when it needs no quoting.
+fn shell_word(path: &str) -> String {
+    if !path.is_empty() && path.chars().all(|c| c.is_ascii_alphanumeric() || "/._-+".contains(c)) {
+        path.to_string()
+    } else {
+        removal::shq(path)
+    }
+}
+
 fn protected_without_helper(files: &[String]) -> Vec<String> {
     if crate::services::services_status().helper_enabled() {
         return Vec::new();
@@ -141,25 +150,27 @@ fn uninstall(path: &str, force: bool, all: bool) -> i32 {
     let to_remove: Vec<String> = match &found {
         None => vec![app.path.clone()],
         Some(found) => {
-            let protected = protected_without_helper(&found.paths);
+            // Same selection as the app: the app bundle itself, even on the Desktop or in
+            // Downloads, but no personal folder and no shared app-group data.
+            let loose = LooseSpotlightMatches::default();
+            loose.record(&found.loose, &found.confirmed);
+            let selection: Vec<String> = automatic_selection(&found.paths, &app.path, &home, &loose).into_iter().collect();
+            // Only what would be removed can ask for sudo: a protected file that is skipped
+            // anyway refused the whole command.
+            let protected = protected_without_helper(&selection);
             if !protected.is_empty() {
                 println!("Protected files detected. Please run this command with sudo:\n");
-                println!("sudo pwarecleaner uninstall-all {path}");
+                println!("sudo pwarecleaner uninstall-all {}", shell_word(path));
                 println!("\nProtected files:\n");
                 for file in protected {
                     println!("{file}");
                 }
                 return 1;
             }
-            // Same selection as the app: the app bundle itself, even on the Desktop or in
-            // Downloads, but no personal folder and no shared app-group data.
-            let loose = LooseSpotlightMatches::default();
-            loose.record(&found.loose, &found.confirmed);
-            let selection = automatic_selection(&found.paths, &app.path, &home, &loose);
             for file in found.paths.iter().filter(|f| !selection.contains(*f)) {
-                println!("Skipped (personal folder, shared app-group data, or another app's file found only by Spotlight; delete manually if needed): {file}");
+                println!("Skipped (personal folder, shared app-group data, or a file that may be another app's; delete manually if needed): {file}");
             }
-            selection.into_iter().collect()
+            selection
         }
     };
     removal::quit_running_app(&app.bundle_identifier);
@@ -192,7 +203,10 @@ fn remove_orphaned(yes: bool) -> i32 {
         println!("No orphaned files found.\n");
         return 0;
     }
-    let protected = protected_without_helper(&found);
+    let loose = LooseSpotlightMatches::default();
+    let to_remove: Vec<String> = excluding_user_content(&found, &home, &loose).into_iter().collect();
+    // Only what would be removed can ask for sudo.
+    let protected = protected_without_helper(&to_remove);
     if !protected.is_empty() {
         println!("Protected files detected. Please run this command with sudo:\n");
         println!("sudo pwarecleaner remove-orphaned");
@@ -202,11 +216,9 @@ fn remove_orphaned(yes: bool) -> i32 {
         }
         return 1;
     }
-    let loose = LooseSpotlightMatches::default();
     for file in found.iter().filter(|f| needs_explicit_selection(f, &home, &loose)) {
         println!("Skipped (personal or shared app-group folder, delete manually if needed): {file}");
     }
-    let to_remove: Vec<String> = excluding_user_content(&found, &home, &loose).into_iter().collect();
     if to_remove.is_empty() {
         println!("Nothing to remove.\n");
         return 0;
