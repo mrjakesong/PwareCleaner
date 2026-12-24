@@ -526,7 +526,7 @@ fn an_embedded_frameworks_service_inside_the_app_is_not_a_key() {
 fn run_among_others(home: &Home, app: &SearchedApp, sensitivity: Sensitivity) -> AppFiles {
     let h = home.0.as_str();
     let locations = vec![
-        format!("{h}"),
+        h.to_string(),
         format!("{h}/Library"),
         format!("{h}/Library/Application Support"),
         format!("{h}/Library/Caches"),
