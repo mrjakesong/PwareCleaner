@@ -192,7 +192,15 @@ pub fn find_files(path: &str, settings: &Settings) -> Result<(AppInfo, app_files
     let conditions = existing_conditions(&home);
     let skips = matching::skip_conditions(&home);
     let locations = locations(&home);
-    let other_apps = app_files::other_apps(&settings.app_folders, &searched);
+    // The other apps: those of the folders of the settings, and those LaunchServices knows
+    // elsewhere (the orphan search counts them as installed too).
+    let mut bundles = app_list::collect_app_paths(&settings.app_folders, true, "");
+    let resolve = |p: &str| std::fs::canonicalize(p).ok().and_then(|p| p.to_str().map(String::from)).unwrap_or_else(|| p.to_string());
+    let known: HashSet<String> = bundles.iter().map(|p| resolve(p)).collect();
+    let mount_points: Vec<String> = pware_mac::mounted_disk_images().into_iter().flat_map(|i| i.mount_points).collect();
+    let exists = |p: &str| std::path::Path::new(p).exists();
+    bundles.extend(orphan_matching::launch_services_app_paths(&pware_mac::launch_services_app_paths(), &known, &mount_points, &home, &exists));
+    let other_apps = app_files::other_apps_at(&bundles, &searched);
     let search = AppFileSearch {
         home: &home,
         locations: &locations.apps,

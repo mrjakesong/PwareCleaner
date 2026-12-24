@@ -521,3 +521,198 @@ fn an_embedded_frameworks_service_inside_the_app_is_not_a_key() {
     let found = run(&home, &app, Sensitivity::Enhanced, &[]);
     assert!(!found.paths.contains(&shared), "{:?}", found.paths);
 }
+
+/// The search `run` makes, with the other apps of ~/Applications.
+fn run_among_others(home: &Home, app: &SearchedApp, sensitivity: Sensitivity) -> AppFiles {
+    let h = home.0.as_str();
+    let locations = vec![
+        format!("{h}"),
+        format!("{h}/Library"),
+        format!("{h}/Library/Application Support"),
+        format!("{h}/Library/Caches"),
+        format!("{h}/Library/Preferences"),
+    ];
+    let conditions: Vec<_> = conditions(h).into_iter().map(|c| c.existing_force_paths(&|p: &str| std::path::Path::new(p).exists())).collect();
+    let skips = skip_conditions(h);
+    let app_folders = vec![format!("{h}/Applications")];
+    let others = other_apps(&app_folders, app);
+    let search = AppFileSearch {
+        home: h,
+        locations: &locations,
+        sensitivity,
+        conditions: &conditions,
+        skip_conditions: &skips,
+        excluded_paths: &[],
+        app_folders: &app_folders,
+        user_names: &[],
+        other_apps: &others,
+    };
+    search.search(app, &[], &[])
+}
+
+fn searched(path: String, identifier: &str, name: &str) -> SearchedApp {
+    SearchedApp { path, bundle_identifier: identifier.into(), app_name: name.into(), ..Default::default() }
+}
+
+/// Selected automatically: listed and not loose.
+fn selected(home: &Home, files: &AppFiles) -> Vec<String> {
+    let all = relative(home, files);
+    let loose: Vec<String> = files.loose.iter().map(|p| p.strip_prefix(&format!("{}/", home.0)).unwrap_or(p).to_string()).collect();
+    all.into_iter().filter(|p| !loose.contains(p)).collect()
+}
+
+/// Chrome's rule takes what holds "google": with Google Drive installed, the folder they share
+/// (~/Library/Application Support/Google, with Drive's files in it) was selected whole.
+#[test]
+fn a_vendor_folder_shared_with_another_installed_app_is_not_selected() {
+    let home = Home::new("vendor-shared");
+    let chrome = bundle(&home, "Applications/Google Chrome.app", "com.google.Chrome", "Google Chrome");
+    bundle(&home, "Applications/Google Drive.app", "com.google.drivefs", "Google Drive");
+    home.file("Library/Application Support/Google/Chrome/Default/History");
+    home.file("Library/Application Support/Google/DriveFS/account.db");
+    home.file("Library/Preferences/com.google.Chrome.plist");
+    home.file("Library/Preferences/com.google.drivefs.plist");
+    home.file("Library/Preferences/com.google.Keystone.Agent.plist");
+    let app = searched(chrome, "com.google.Chrome", "Google Chrome");
+
+    let found = run_among_others(&home, &app, Sensitivity::Strict);
+    let ticked = selected(&home, &found);
+    assert!(ticked.contains(&"Library/Application Support/Google/Chrome".to_string()), "{ticked:?}");
+    assert!(ticked.contains(&"Library/Preferences/com.google.Chrome.plist".to_string()), "{ticked:?}");
+    for kept in ["Library/Application Support/Google", "Library/Application Support/Google/DriveFS", "Library/Preferences/com.google.drivefs.plist", "Library/Preferences/com.google.Keystone.Agent.plist"] {
+        assert!(!ticked.contains(&kept.to_string()), "{kept} selected: {ticked:?}");
+    }
+    // What only holds the vendor's name is listed for the user to decide.
+    assert!(relative(&home, &found).contains(&"Library/Preferences/com.google.Keystone.Agent.plist".to_string()));
+}
+
+/// Without another app of the vendor, the rule works as before.
+#[test]
+fn a_vendor_folder_of_the_app_alone_is_selected() {
+    let home = Home::new("vendor-alone");
+    let chrome = bundle(&home, "Applications/Google Chrome.app", "com.google.Chrome", "Google Chrome");
+    bundle(&home, "Applications/Notes Plus.app", "com.example.notesplus", "Notes Plus");
+    home.file("Library/Application Support/Google/Chrome/Default/History");
+    home.file("Library/Preferences/com.google.Keystone.Agent.plist");
+    let app = searched(chrome, "com.google.Chrome", "Google Chrome");
+    let ticked = selected(&home, &run_among_others(&home, &app, Sensitivity::Strict));
+    assert!(ticked.contains(&"Library/Application Support/Google".to_string()), "{ticked:?}");
+    assert!(ticked.contains(&"Library/Preferences/com.google.Keystone.Agent.plist".to_string()), "{ticked:?}");
+}
+
+/// The folders JetBrains' apps share were selected whole for any of them: with another one
+/// installed, only the folders named after the app are.
+#[test]
+fn folders_forced_for_a_vendor_are_not_selected_while_another_of_its_apps_is_installed() {
+    let home = Home::new("forced-shared");
+    let pycharm = bundle(&home, "Applications/PyCharm.app", "com.jetbrains.pycharm", "PyCharm");
+    bundle(&home, "Applications/IntelliJ IDEA.app", "com.jetbrains.intellij", "IntelliJ IDEA");
+    home.file("Library/Application Support/JetBrains/PyCharm2024.1/options/ide.xml");
+    home.file("Library/Application Support/JetBrains/IntelliJIdea2024.1/options/ide.xml");
+    home.file("Library/Caches/JetBrains/PyCharm2024.1/caches/names.dat");
+    home.file("Library/Caches/JetBrains/IntelliJIdea2024.1/caches/names.dat");
+    let app = searched(pycharm, "com.jetbrains.pycharm", "PyCharm");
+
+    let found = run_among_others(&home, &app, Sensitivity::Strict);
+    let ticked = selected(&home, &found);
+    assert!(ticked.contains(&"Library/Application Support/JetBrains/PyCharm2024.1".to_string()), "{ticked:?}");
+    assert!(ticked.contains(&"Library/Caches/JetBrains/PyCharm2024.1".to_string()), "{ticked:?}");
+    let listed = relative(&home, &found);
+    for kept in ["Library/Application Support/JetBrains", "Library/Caches/JetBrains", "Library/Application Support/JetBrains/IntelliJIdea2024.1", "Library/Caches/JetBrains/IntelliJIdea2024.1"] {
+        assert!(!listed.contains(&kept.to_string()), "{kept} listed: {listed:?}");
+    }
+}
+
+/// Alone, the app takes the vendor's folders as before.
+#[test]
+fn folders_forced_for_a_vendor_are_selected_for_its_only_app() {
+    let home = Home::new("forced-alone");
+    let pycharm = bundle(&home, "Applications/PyCharm.app", "com.jetbrains.pycharm", "PyCharm");
+    home.file("Library/Application Support/JetBrains/PyCharm2024.1/options/ide.xml");
+    let app = searched(pycharm, "com.jetbrains.pycharm", "PyCharm");
+    let ticked = selected(&home, &run_among_others(&home, &app, Sensitivity::Strict));
+    assert!(ticked.contains(&"Library/Application Support/JetBrains".to_string()), "{ticked:?}");
+}
+
+/// The identifier of VS Code Insiders holds VS Code's: the rule of VS Code applied to it too,
+/// left out what is named "insiders" and selected VS Code's own folder.
+#[test]
+fn the_rule_of_the_longest_identifier_applies_alone() {
+    let home = Home::new("specific-rule");
+    bundle(&home, "Applications/Visual Studio Code.app", "com.microsoft.VSCode", "Code");
+    let insiders = bundle(&home, "Applications/Visual Studio Code - Insiders.app", "com.microsoft.VSCodeInsiders", "Code - Insiders");
+    home.file("Library/Application Support/Code/User/settings.json");
+    home.file("Library/Application Support/Code - Insiders/User/settings.json");
+    home.file("Library/Preferences/com.microsoft.VSCode.plist");
+    home.file("Library/Preferences/com.microsoft.VSCodeInsiders.plist");
+    home.file(".vscode/extensions/extensions.json");
+    home.file(".vscode-insiders/extensions/extensions.json");
+    let app = searched(insiders, "com.microsoft.VSCodeInsiders", "Code - Insiders");
+
+    let found = run_among_others(&home, &app, Sensitivity::Strict);
+    let listed = relative(&home, &found);
+    let ticked = selected(&home, &found);
+    for own in ["Library/Application Support/Code - Insiders", "Library/Preferences/com.microsoft.VSCodeInsiders.plist", ".vscode-insiders"] {
+        assert!(ticked.contains(&own.to_string()), "{own} not selected: {ticked:?}");
+    }
+    for other in ["Library/Application Support/Code", "Library/Preferences/com.microsoft.VSCode.plist", ".vscode"] {
+        assert!(!listed.contains(&other.to_string()), "{other} listed: {listed:?}");
+    }
+}
+
+/// And VS Code does not take what is the Insiders'.
+#[test]
+fn an_app_does_not_take_the_files_of_its_variant() {
+    let home = Home::new("variant");
+    let code = bundle(&home, "Applications/Visual Studio Code.app", "com.microsoft.VSCode", "Code");
+    bundle(&home, "Applications/Visual Studio Code - Insiders.app", "com.microsoft.VSCodeInsiders", "Code - Insiders");
+    home.file("Library/Application Support/Code/User/settings.json");
+    home.file("Library/Application Support/Code - Insiders/User/settings.json");
+    home.file("Library/Preferences/com.microsoft.VSCode.plist");
+    home.file("Library/Preferences/com.microsoft.VSCodeInsiders.plist");
+    home.file(".vscode-insiders/extensions/extensions.json");
+    let app = searched(code, "com.microsoft.VSCode", "Code");
+
+    let found = run_among_others(&home, &app, Sensitivity::Strict);
+    let listed = relative(&home, &found);
+    let ticked = selected(&home, &found);
+    for own in ["Library/Application Support/Code", "Library/Preferences/com.microsoft.VSCode.plist"] {
+        assert!(ticked.contains(&own.to_string()), "{own} not selected: {ticked:?}");
+    }
+    for other in ["Library/Application Support/Code - Insiders", "Library/Preferences/com.microsoft.VSCodeInsiders.plist", ".vscode-insiders"] {
+        assert!(!listed.contains(&other.to_string()), "{other} listed: {listed:?}");
+    }
+}
+
+/// "logi" of Logi Options+ is a word of its own: not the start of "Logitech"'s neighbours
+/// such as "technologies" or "Logic Pro".
+#[test]
+fn a_short_vendor_word_is_compared_as_a_whole_word() {
+    let home = Home::new("short-word");
+    let options = bundle(&home, "Applications/logioptionsplus.app", "com.logi.optionsplus", "Logi Options+");
+    home.dir("Library/Application Support/LogiOptionsPlus");
+    home.file("Library/Preferences/com.logi.cp-dev-mgr.plist");
+    home.file("Library/Preferences/com.acme.technologies.plist");
+    home.dir("Library/Application Support/Biologie");
+    let app = searched(options, "com.logi.optionsplus", "Logi Options+");
+    let listed = relative(&home, &run_among_others(&home, &app, Sensitivity::Strict));
+    assert!(listed.contains(&"Library/Application Support/LogiOptionsPlus".to_string()), "{listed:?}");
+    assert!(listed.contains(&"Library/Preferences/com.logi.cp-dev-mgr.plist".to_string()), "{listed:?}");
+    for other in ["Library/Preferences/com.acme.technologies.plist", "Library/Application Support/Biologie"] {
+        assert!(!listed.contains(&other.to_string()), "{other} listed: {listed:?}");
+    }
+}
+
+/// An app installed outside the app folders (known to LaunchServices) is another app too.
+#[test]
+fn other_apps_can_be_given_by_their_bundles() {
+    let home = Home::new("others-at");
+    let echo = bundle(&home, "Applications/Echo.app", "dev.personal.Echo", "Echo");
+    let shared = bundle(&home, "Shared/Echo Serveur.app", "fr.echo.serveur", "Echo Serveur");
+    let copy = bundle(&home, "Shared/Echo copy.app", "dev.personal.Echo", "Echo");
+    let app = searched(echo.clone(), "dev.personal.Echo", "Echo");
+    let others = other_apps_at(&[echo, shared.clone(), shared.clone(), copy, format!("{}/Shared/Gone.app", home.0)], &app);
+    assert_eq!(others.len(), 1);
+    assert_eq!(others[0].path, shared);
+    assert_eq!(others[0].bundle_identifier, "fr.echo.serveur");
+}
