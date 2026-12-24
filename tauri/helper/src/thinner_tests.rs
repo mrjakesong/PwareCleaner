@@ -180,3 +180,52 @@ fn slice_choice_and_savings() {
     assert_eq!(read(&format!("{app}/Contents/MacOS/tool")), standard_fat_binary());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Apple's "Updating Mac Software": signed code rewritten in place can be killed the next time
+/// it runs, so a thinned binary is a new file that takes the place of the old one, with its
+/// permissions.
+#[test]
+fn a_thinned_binary_is_a_new_file_with_the_same_permissions() {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let root = scratch("lipo-new-file");
+    let path = format!("{root}/tool");
+    write_bytes(&path, &standard_fat_binary());
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o750)).unwrap();
+    let before = std::fs::metadata(&path).unwrap();
+    // Held open, as a running program holds its binary: what it reads does not change.
+    let held = std::fs::File::open(&path).unwrap();
+
+    assert!(thin_file(&path));
+    let after = std::fs::metadata(&path).unwrap();
+    assert_ne!(after.ino(), before.ino(), "the binary is replaced, not rewritten");
+    assert_eq!(after.permissions().mode() & 0o7777, 0o750);
+    assert_eq!((after.uid(), after.gid()), (before.uid(), before.gid()));
+    assert_eq!(read(&path), native_slice());
+    let mut old = Vec::new();
+    std::io::Read::read_to_end(&mut &held, &mut old).unwrap();
+    assert_eq!(old, standard_fat_binary(), "the file a program still holds is untouched");
+    let names: Vec<String> = std::fs::read_dir(&root).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    assert_eq!(names, ["tool"], "nothing is left beside it");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// What an interrupted thinning left behind is removed by the next one; a binary with a
+/// second name (a hard link) is refused by the open file itself.
+#[test]
+fn leftovers_are_removed_and_hard_links_refused() {
+    let root = scratch("lipo-leftovers");
+    std::fs::create_dir_all(format!("{root}/App.app/Contents/MacOS")).unwrap();
+    let binary = format!("{root}/App.app/Contents/MacOS/App");
+    let stale = format!("{root}/App.app/Contents/MacOS/.pware-thin-1-0");
+    write_bytes(&binary, &standard_fat_binary());
+    write_bytes(&stale, b"half");
+    let done = thin_bundle(&format!("{root}/App.app"), &|_| None, false).unwrap();
+    assert_eq!(done.thinned, 1);
+    assert!(!std::path::Path::new(&stale).exists());
+
+    let linked = format!("{root}/linked");
+    write_bytes(&linked, &standard_fat_binary());
+    std::fs::hard_link(&linked, format!("{root}/other-name")).unwrap();
+    assert!(!thin_file(&linked) && read(&linked) == standard_fat_binary());
+    let _ = std::fs::remove_dir_all(&root);
+}

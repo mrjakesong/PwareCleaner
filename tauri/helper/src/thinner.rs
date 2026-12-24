@@ -104,11 +104,72 @@ fn kept_slice(fd: c_int) -> Option<(u64, u64, u64)> {
     Some((offset, size, file_size))
 }
 
-/// Thins the universal binary open (read-write) on `fd` to the architecture of this Mac, in
-/// place. Returns false, without touching the file, if it is not a regular file, not a
-/// universal binary, has no slice for this Mac or nothing else, or if its table does not fit
-/// the file.
-pub fn thin_fat_binary(fd: c_int) -> bool {
+/// Hidden files this module makes beside a binary while it thins it.
+const WORK_PREFIX: &str = ".pware-thin-";
+
+fn work_name() -> std::ffi::CString {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let number = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    std::ffi::CString::new(format!("{WORK_PREFIX}{}-{number}", std::process::id())).unwrap_or_default()
+}
+
+/// Gives the new file what the binary it replaces had: on macOS its flags, dates, access
+/// control list and extended attributes, then its owner and its permissions.
+fn copy_attributes(from: c_int, to: c_int, info: &libc::stat) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        // SAFETY: both descriptors are open; no state object is used.
+        if unsafe { libc::fcopyfile(from, to, std::ptr::null_mut(), libc::COPYFILE_METADATA) } != 0 {
+            return false;
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = from;
+    // The owner first: changing it takes the set-user-ID bits off. Without root, the group
+    // may stay the folder's; the owner must be the same.
+    if unsafe { libc::fchown(to, info.st_uid, info.st_gid) } != 0 {
+        let mut made: libc::stat = unsafe { std::mem::zeroed() };
+        if unsafe { libc::fstat(to, &mut made) } != 0 || made.st_uid != info.st_uid {
+            return false;
+        }
+    }
+    unsafe { libc::fchmod(to, info.st_mode & 0o7777) == 0 }
+}
+
+/// Thins the universal binary `name` of the folder open on `directory_fd` to the architecture
+/// of this Mac. Returns false, without touching anything, if it is not a regular file with a
+/// single name, not a universal binary, has no slice for this Mac or nothing else, or if its
+/// table does not fit the file.
+///
+/// The slice kept is written to a new file that takes the place of the binary: macOS keeps
+/// what it knows of a file's code signature, and a binary rewritten in place can be killed
+/// ("Code Signature Invalid") the next time it runs, as Apple's "Updating Mac Software"
+/// explains. The Swift app and the first version of this one rewrote the file in place. A
+/// binary cut halfway by a crash is no longer possible either: the new file takes the place
+/// of the old one in one step, once it is complete.
+pub fn thin_in(directory_fd: c_int, name: &str) -> bool {
+    let Ok(c_name) = std::ffi::CString::new(name) else { return false };
+    let fd = unsafe { libc::openat(directory_fd, c_name.as_ptr(), libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC) };
+    if fd < 0 {
+        return false;
+    }
+    let done = replace_with_kept_slice(directory_fd, &c_name, fd);
+    unsafe { libc::close(fd) };
+    done
+}
+
+fn replace_with_kept_slice(directory_fd: c_int, name: &std::ffi::CStr, fd: c_int) -> bool {
+    // Asked of the open file itself: its other name could be a file outside the bundle.
+    let mut info: libc::stat = unsafe { std::mem::zeroed() };
+    if unsafe { libc::fstat(fd, &mut info) } != 0 || file_type(&info) != libc::S_IFREG || info.st_nlink != 1 {
+        return false;
+    }
+    // A locked file is left alone (and its lock would pass to the new file, which could then
+    // neither take its place nor be removed).
+    #[cfg(target_os = "macos")]
+    if info.st_flags & (libc::UF_IMMUTABLE | libc::SF_IMMUTABLE | libc::UF_APPEND | libc::SF_APPEND) != 0 {
+        return false;
+    }
     let Some((offset, size, _)) = kept_slice(fd) else { return false };
     let mut slice = vec![0u8; size as usize];
     if !read_fully(fd, &mut slice, offset) {
@@ -118,12 +179,24 @@ pub fn thin_fat_binary(fd: c_int) -> bool {
     if !MACH_O_MAGICS.contains(&big_endian(&slice, 0)) {
         return false;
     }
-    if !write_fully(fd, &slice, 0) {
-        crate::log(&format!("thinning: could not write the thinned binary (errno {})", crate::dirs::errno()));
+    let work = work_name();
+    let flags = libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC;
+    let new = unsafe { libc::openat(directory_fd, work.as_ptr(), flags, 0o600 as libc::c_uint) };
+    if new < 0 {
+        crate::log(&format!("thinning: could not create the thinned binary (errno {})", crate::dirs::errno()));
         return false;
     }
-    if unsafe { libc::ftruncate(fd, size as libc::off_t) } != 0 {
-        crate::log(&format!("thinning: could not shorten the thinned binary (errno {})", crate::dirs::errno()));
+    let written = write_fully(new, &slice, 0) && copy_attributes(fd, new, &info) && unsafe { libc::fsync(new) } == 0;
+    let failed_with = crate::dirs::errno();
+    unsafe { libc::close(new) };
+    if !written {
+        crate::log(&format!("thinning: could not write the thinned binary (errno {failed_with})"));
+        unsafe { libc::unlinkat(directory_fd, work.as_ptr(), 0) };
+        return false;
+    }
+    if unsafe { libc::renameat(directory_fd, work.as_ptr(), directory_fd, name.as_ptr()) } != 0 {
+        crate::log(&format!("thinning: could not put the thinned binary in place (errno {})", crate::dirs::errno()));
+        unsafe { libc::unlinkat(directory_fd, work.as_ptr(), 0) };
         return false;
     }
     true
@@ -141,13 +214,14 @@ pub fn savings_of_binary(fd: c_int) -> u64 {
 
 /// Thins the file at `path` (a symbolic link is refused, never followed).
 pub fn thin_file(path: &str) -> bool {
-    let Ok(c) = std::ffi::CString::new(path) else { return false };
-    let fd = unsafe { libc::open(c.as_ptr(), libc::O_RDWR | libc::O_NOFOLLOW | libc::O_CLOEXEC) };
-    if fd < 0 {
+    let Some((folder, name)) = path.rsplit_once('/') else { return false };
+    let Ok(c) = std::ffi::CString::new(if folder.is_empty() { "/" } else { folder }) else { return false };
+    let directory = unsafe { libc::open(c.as_ptr(), libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC) };
+    if directory < 0 {
         return false;
     }
-    let done = thin_fat_binary(fd);
-    unsafe { libc::close(fd) };
+    let done = thin_in(directory, name);
+    unsafe { libc::close(directory) };
     done
 }
 
@@ -210,6 +284,16 @@ enum Walk<'a> {
 
 fn walk(directory: &OpenDirectory, depth: usize, action: &mut Walk) {
     let Some(names) = (depth <= MAX_DEPTH).then(|| directory.entry_names()).flatten() else { return };
+    // A file left by a thinning that was interrupted before it could take its binary's place.
+    if matches!(action, Walk::Thin(_)) {
+        for name in names.iter().filter(|n| n.starts_with(WORK_PREFIX)) {
+            if directory.status_of(name).is_some_and(|info| file_type(&info) == libc::S_IFREG) {
+                if let Ok(c) = std::ffi::CString::new(name.as_str()) {
+                    unsafe { libc::unlinkat(directory.fd, c.as_ptr(), 0) };
+                }
+            }
+        }
+    }
     for name in names.iter().filter(|n| !n.starts_with('.')) {
         let Some(info) = directory.status_of(name) else { continue };
         match file_type(&info) {
@@ -218,23 +302,22 @@ fn walk(directory: &OpenDirectory, depth: usize, action: &mut Walk) {
                     walk(&sub, depth + 1, action);
                 }
             }
-            libc::S_IFREG if info.st_nlink == 1 => {
-                let Ok(c) = std::ffi::CString::new(name.as_str()) else { continue };
-                let mode = if matches!(action, Walk::Thin(_)) { libc::O_RDWR } else { libc::O_RDONLY };
-                let fd = unsafe { libc::openat(directory.fd, c.as_ptr(), mode | libc::O_NOFOLLOW | libc::O_CLOEXEC) };
-                if fd < 0 {
-                    continue;
-                }
-                match action {
-                    Walk::Thin(thinned) => {
-                        if thin_fat_binary(fd) {
-                            **thinned += 1;
-                        }
+            libc::S_IFREG if info.st_nlink == 1 => match action {
+                Walk::Thin(thinned) => {
+                    if thin_in(directory.fd, name) {
+                        **thinned += 1;
                     }
-                    Walk::Measure(savings) => **savings += savings_of_binary(fd),
                 }
-                unsafe { libc::close(fd) };
-            }
+                Walk::Measure(savings) => {
+                    let Ok(c) = std::ffi::CString::new(name.as_str()) else { continue };
+                    let fd = unsafe { libc::openat(directory.fd, c.as_ptr(), libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC) };
+                    if fd < 0 {
+                        continue;
+                    }
+                    **savings += savings_of_binary(fd);
+                    unsafe { libc::close(fd) };
+                }
+            },
             _ => {} // symbolic links and special files are left alone
         }
     }
