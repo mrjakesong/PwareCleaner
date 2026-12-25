@@ -64,7 +64,8 @@ pub struct FileRow {
     pub nested: bool,
     /// "container", "script" or "plist" (`folderImages`).
     pub badge: Option<&'static str>,
-    /// "personal", "loose" or "shared" (`UserContentWarningBadge`): never selected at first.
+    /// "personal", "loose" or "shared" (`UserContentWarningBadge`), and for the files of an app
+    /// "copy" or "guess" (`AppFiles`): never selected at first.
     pub warning: Option<&'static str>,
     /// Tied to the app by the user from the orphaned files ("Unlink File").
     pub associated: bool,
@@ -197,6 +198,14 @@ pub async fn app_files(app: tauri::AppHandle, path: String, sensitivity: Option<
             .zip(sizes)
             .map(|(file, size)| {
                 let mut row = file_row(file, size, &home, loose, associated.contains(file));
+                // The search knows more than "loose" about what it leaves unselected.
+                if row.warning == Some("loose") {
+                    if found.of_other_copy.contains(file) {
+                        row.warning = Some("copy");
+                    } else if found.guessed.contains(file) {
+                        row.warning = Some("guess");
+                    }
+                }
                 if container.as_deref() == Some(file.as_str()) {
                     row.icon_path = Some(info.path.clone());
                 }

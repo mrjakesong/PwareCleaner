@@ -207,7 +207,8 @@ export interface FileRow {
   category: Category;
   nested: boolean;
   badge: "container" | "script" | "plist" | null;
-  warning: "personal" | "loose" | "shared" | null;
+  /** Why the item is not selected at first (`files/warnings.ts`). */
+  warning: "personal" | "loose" | "shared" | "copy" | "guess" | null;
   associated: boolean;
   inTrash: boolean;
   iconPath: string | null;

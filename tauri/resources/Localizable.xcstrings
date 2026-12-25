@@ -18022,6 +18022,266 @@
         }
       }
     },
+    "Another copy of the app is installed: not selected automatically" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine weitere Kopie der App ist installiert: nicht automatisch ausgewählt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay otra copia de la app instalada: no se selecciona automáticamente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une autre copie de l’app est installée : non sélectionné automatiquement"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalirana je još jedna kopija aplikacije: ne odabire se automatski"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salinan lain app ini terinstal: tidak dipilih otomatis"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È installata un'altra copia dell'app: non selezionato automaticamente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この App の別のコピーがインストールされています：自動では選択されません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 앱의 다른 복사본이 설치되어 있음: 자동으로 선택되지 않음"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zainstalowana jest inna kopia aplikacji: nie jest zaznaczany automatycznie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outra cópia do app está instalada: não selecionado automaticamente"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Está instalada outra cópia da app: não selecionado automaticamente"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Установлена другая копия приложения: не выбирается автоматически"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je nainštalovaná ďalšia kópia aplikácie: automaticky sa nevyberá"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nameščena je še ena kopija aplikacije: ni samodejno izbrano"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En annan kopia av appen är installerad: markeras inte automatiskt"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulamanın başka bir kopyası yüklü: otomatik olarak seçilmez"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Установлено іншу копію програми: не вибирається автоматично"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một bản sao khác của ứng dụng đang được cài đặt: không được chọn tự động"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安裝此 App 的另一個副本：不會自動選取"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安装此应用的另一个副本：不会自动选中"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安裝此 App 的另一個副本：不會自動選取"
+          }
+        }
+      }
+    },
+    "Another copy of this app is installed elsewhere. This item is that copy, or something it still uses, so it is not selected automatically. Check before selecting it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine weitere Kopie dieser App ist an anderer Stelle installiert. Dieses Objekt ist diese Kopie oder etwas, das sie noch verwendet, und wird daher nicht automatisch ausgewählt. Prüfe es, bevor du es auswählst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay otra copia de esta app instalada en otro lugar. Este elemento es esa copia o algo que todavía usa, por lo que no se selecciona automáticamente. Compruébalo antes de seleccionarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une autre copie de cette app est installée ailleurs. Cet élément est cette copie, ou quelque chose qu’elle utilise encore, il n’est donc pas sélectionné automatiquement. Vérifiez-le avant de le sélectionner."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Još jedna kopija ove aplikacije instalirana je na drugom mjestu. Ova stavka je ta kopija ili nešto što ona još koristi pa se ne odabire automatski. Provjerite je prije odabira."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salinan lain app ini terinstal di tempat lain. Item ini adalah salinan tersebut, atau sesuatu yang masih digunakannya, sehingga tidak dipilih otomatis. Periksa sebelum memilihnya."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un'altra copia di questa app è installata altrove. Questo elemento è quella copia, o qualcosa che usa ancora, quindi non viene selezionato automaticamente. Controllalo prima di selezionarlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この App の別のコピーがほかの場所にインストールされています。この項目はそのコピー自体、またはそのコピーがまだ使用しているものであるため、自動では選択されません。選択する前に確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 앱의 다른 복사본이 다른 위치에 설치되어 있습니다. 이 항목은 그 복사본이거나 그 복사본이 아직 사용하는 항목이므로 자동으로 선택되지 않습니다. 선택하기 전에 확인하세요."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inna kopia tej aplikacji jest zainstalowana w innym miejscu. Ten element jest tą kopią albo czymś, czego ona nadal używa, więc nie jest zaznaczany automatycznie. Sprawdź go przed zaznaczeniem."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outra cópia deste app está instalada em outro lugar. Este item é essa cópia, ou algo que ela ainda usa, por isso não é selecionado automaticamente. Confira antes de selecioná-lo."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Está instalada outra cópia desta app noutro local. Este item é essa cópia, ou algo que ela ainda utiliza, por isso não é selecionado automaticamente. Verifique antes de o selecionar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Другая копия этого приложения установлена в другом месте. Этот объект — та самая копия или то, что она ещё использует, поэтому он не выбирается автоматически. Проверьте его перед выбором."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ďalšia kópia tejto aplikácie je nainštalovaná inde. Táto položka je tá kópia alebo niečo, čo ešte používa, preto sa automaticky nevyberá. Pred výberom ju skontrolujte."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Še ena kopija te aplikacije je nameščena drugje. Ta element je ta kopija ali nekaj, kar ta še uporablja, zato ni samodejno izbran. Preverite ga, preden ga izberete."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En annan kopia av den här appen är installerad på en annan plats. Det här objektet är den kopian, eller något som den fortfarande använder, och markeras därför inte automatiskt. Kontrollera det innan du markerar det."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu uygulamanın başka bir kopyası başka bir konumda yüklü. Bu öğe o kopyanın kendisi ya da kopyanın hâlâ kullandığı bir şey olduğundan otomatik olarak seçilmez. Seçmeden önce kontrol edin."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Іншу копію цієї програми встановлено в іншому місці. Цей об’єкт — та сама копія або те, що вона ще використовує, тому він не вибирається автоматично. Перевірте його перед вибором."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một bản sao khác của ứng dụng này được cài đặt ở nơi khác. Mục này chính là bản sao đó, hoặc thứ mà bản sao đó vẫn đang dùng, nên không được chọn tự động. Hãy kiểm tra trước khi chọn."
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 App 的另一個副本安裝在其他位置。此項目就是該副本，或是該副本仍在使用的內容，因此不會自動選取。選取前請先檢查。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此应用的另一个副本安装在其他位置。此项目就是该副本，或是该副本仍在使用的内容，因此不会自动选中。选中前请先检查。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 App 的另一個副本安裝在其他位置。此項目就是該副本，或是該副本仍在使用的內容，因此不會自動選取。選取前請先檢查。"
+          }
+        }
+      }
+    },
     "App Already Exists" : {
       "localizations" : {
         "de" : {
@@ -132276,6 +132536,136 @@
         }
       }
     },
+    "The name of this item only resembles the app's: it holds a part of its name or identifier, or a word another installed app uses too. It may belong to another app, so it is not selected automatically. Check before selecting it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Name dieses Objekts ähnelt dem der App nur: Er enthält einen Teil ihres Namens oder ihrer Kennung oder ein Wort, das auch eine andere installierte App verwendet. Es könnte zu einer anderen App gehören und wird daher nicht automatisch ausgewählt. Prüfe es, bevor du es auswählst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El nombre de este elemento solo se parece al de la app: contiene una parte de su nombre o de su identificador, o una palabra que también usa otra app instalada. Podría pertenecer a otra app, por lo que no se selecciona automáticamente. Compruébalo antes de seleccionarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le nom de cet élément ressemble seulement à celui de l’app : il contient une partie de son nom ou de son identifiant, ou un mot qu’une autre app installée utilise aussi. Il peut appartenir à une autre app, il n’est donc pas sélectionné automatiquement. Vérifiez-le avant de le sélectionner."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naziv ove stavke samo nalikuje nazivu aplikacije: sadrži dio njezina naziva ili identifikatora, ili riječ koju koristi i druga instalirana aplikacija. Možda pripada drugoj aplikaciji pa se ne odabire automatski. Provjerite je prije odabira."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nama item ini hanya mirip dengan nama app: berisi sebagian nama atau pengenalnya, atau kata yang juga digunakan app terinstal lain. Item ini mungkin milik app lain, sehingga tidak dipilih otomatis. Periksa sebelum memilihnya."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il nome di questo elemento somiglia soltanto a quello dell'app: contiene una parte del suo nome o del suo identificatore, oppure una parola usata anche da un'altra app installata. Potrebbe appartenere a un'altra app, quindi non viene selezionato automaticamente. Controllalo prima di selezionarlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この項目の名前は App の名前に似ているだけです。App の名前や識別子の一部、またはインストール済みの別の App も使用している語が含まれています。別の App のものである可能性があるため、自動では選択されません。選択する前に確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 항목의 이름은 앱 이름과 비슷할 뿐입니다. 앱 이름이나 식별자의 일부 또는 설치된 다른 앱도 사용하는 단어가 포함되어 있습니다. 다른 앱의 항목일 수 있으므로 자동으로 선택되지 않습니다. 선택하기 전에 확인하세요."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nazwa tego elementu jest tylko podobna do nazwy aplikacji: zawiera część jej nazwy lub identyfikatora albo słowo, którego używa też inna zainstalowana aplikacja. Może należeć do innej aplikacji, więc nie jest zaznaczany automatycznie. Sprawdź go przed zaznaczeniem."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O nome deste item apenas se parece com o do app: contém uma parte do nome ou do identificador dele, ou uma palavra que outro app instalado também usa. Ele pode pertencer a outro app, por isso não é selecionado automaticamente. Confira antes de selecioná-lo."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O nome deste item apenas se assemelha ao da app: contém uma parte do nome ou do identificador da app, ou uma palavra que outra app instalada também utiliza. Pode pertencer a outra app, por isso não é selecionado automaticamente. Verifique antes de o selecionar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Имя этого объекта лишь похоже на имя приложения: оно содержит часть его имени или идентификатора либо слово, которое использует и другое установленное приложение. Объект может принадлежать другому приложению, поэтому не выбирается автоматически. Проверьте его перед выбором."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Názov tejto položky sa na názov aplikácie iba podobá: obsahuje časť jej názvu alebo identifikátora, alebo slovo, ktoré používa aj iná nainštalovaná aplikácia. Môže patriť inej aplikácii, preto sa automaticky nevyberá. Pred výberom ju skontrolujte."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ime tega elementa je imenu aplikacije le podobno: vsebuje del njenega imena ali identifikatorja ali besedo, ki jo uporablja tudi druga nameščena aplikacija. Morda pripada drugi aplikaciji, zato ni samodejno izbran. Preverite ga, preden ga izberete."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det här objektets namn liknar bara appens: det innehåller en del av appens namn eller identifierare, eller ett ord som även en annan installerad app använder. Det kan tillhöra en annan app och markeras därför inte automatiskt. Kontrollera det innan du markerar det."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu öğenin adı uygulamanın adına yalnızca benziyor: uygulamanın adının veya tanıtıcısının bir bölümünü ya da yüklü başka bir uygulamanın da kullandığı bir sözcüğü içeriyor. Başka bir uygulamaya ait olabileceğinden otomatik olarak seçilmez. Seçmeden önce kontrol edin."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Назва цього об’єкта лише схожа на назву програми: вона містить частину її назви чи ідентифікатора або слово, яке використовує й інша встановлена програма. Об’єкт може належати іншій програмі, тому не вибирається автоматично. Перевірте його перед вибором."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tên của mục này chỉ giống với tên ứng dụng: nó chứa một phần tên hoặc mã định danh của ứng dụng, hoặc một từ mà ứng dụng đã cài đặt khác cũng dùng. Mục có thể thuộc về ứng dụng khác nên không được chọn tự động. Hãy kiểm tra trước khi chọn."
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此項目的名稱只是與該 App 的名稱相似：它包含 App 名稱或識別碼的一部分，或包含其他已安裝 App 也使用的字詞。它可能屬於其他 App，因此不會自動選取。選取前請先檢查。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此项目的名称只是与该应用的名称相似：它包含应用名称或标识符的一部分，或包含其他已安装应用也使用的词。它可能属于其他应用，因此不会自动选中。选中前请先检查。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此項目的名稱只是與該 App 的名稱相似：它包含 App 名稱或識別碼的一部分，或包含其他已安裝 App 也使用的字詞。它可能屬於其他 App，因此不會自動選取。選取前請先檢查。"
+          }
+        }
+      }
+    },
     "The search sensitivity level controls how strict or lenient PwareCleaner is when finding related files for an app:\n\n• Strict – %@\n\n• Enhanced – %@\n\n• Deep – %@\n\nAt levels higher than Strict it is recommended to check found files manually." : {
       "localizations" : {
         "en" : {
@@ -139637,6 +140027,136 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "輸入關鍵字以排除，按一下 Enter (↵) 以儲存"
+          }
+        }
+      }
+    },
+    "Uncertain match: not selected automatically" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsichere Übereinstimmung: nicht automatisch ausgewählt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coincidencia incierta: no se selecciona automáticamente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondance incertaine : non sélectionné automatiquement"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nesigurno podudaranje: ne odabire se automatski"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kecocokan tidak pasti: tidak dipilih otomatis"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrispondenza incerta: non selezionato automaticamente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不確かな一致：自動では選択されません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "불확실한 일치: 자동으로 선택되지 않음"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niepewne dopasowanie: nie jest zaznaczany automatycznie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondência incerta: não selecionado automaticamente"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondência incerta: não selecionado automaticamente"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неточное совпадение: не выбирается автоматически"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neistá zhoda: automaticky sa nevyberá"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negotovo ujemanje: ni samodejno izbrano"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Osäker träff: markeras inte automatiskt"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belirsiz eşleşme: otomatik olarak seçilmez"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неточний збіг: не вибирається автоматично"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kết quả khớp không chắc chắn: không được chọn tự động"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不確定的相符項目：不會自動選取"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不确定的匹配：不会自动选中"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不確定的相符項目：不會自動選取"
           }
         }
       }

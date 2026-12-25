@@ -51,9 +51,14 @@ fn with_path(path: Option<String>, command: impl FnOnce(&str) -> i32) -> i32 {
     }
 }
 
+/// Why `uninstall-all` leaves a file in place, for `list` and for `uninstall-all` itself.
+const LEFT_IN_PLACE: &str =
+    "personal folder, shared app-group data, a file that may be another app's, or what another installed copy of the app still uses";
+
 /// What `uninstall-all` removes among the files found, the same selection as the app: the app
 /// bundle itself, even on the Desktop or in Downloads, but no personal folder, no shared
-/// app-group data and no file that may be another app's.
+/// app-group data, no file that may be another app's, and nothing but the app while another
+/// copy of it is installed.
 fn removed_by_uninstall_all(found: &pware_core::app_files::AppFiles, app_path: &str, home: &str) -> Vec<String> {
     let loose = LooseSpotlightMatches::default();
     loose.record(&found.loose, &found.confirmed);
@@ -75,7 +80,7 @@ fn list(path: &str) -> i32 {
             let removed = removed_by_uninstall_all(&found, &app.path, &home);
             let kept: Vec<&String> = found.paths.iter().filter(|f| !removed.contains(*f)).collect();
             if !kept.is_empty() {
-                println!("Left in place by uninstall-all (personal folder, shared app-group data, or a file that may be another app's):\n");
+                println!("Left in place by uninstall-all ({LEFT_IN_PLACE}):\n");
                 for file in kept {
                     println!("{file}");
                 }
@@ -186,7 +191,7 @@ fn uninstall(path: &str, force: bool, all: bool) -> i32 {
                 return 1;
             }
             for file in found.paths.iter().filter(|f| !selection.contains(*f)) {
-                println!("Skipped (personal folder, shared app-group data, or a file that may be another app's; delete manually if needed): {file}");
+                println!("Skipped ({LEFT_IN_PLACE}; delete manually if needed): {file}");
             }
             selection
         }

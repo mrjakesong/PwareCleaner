@@ -61,6 +61,7 @@ fn run(home: &Home, app: &SearchedApp, sensitivity: Sensitivity, excluded: &[Str
         app_folders: &[format!("{h}/Applications")],
         user_names: &[],
         other_apps: &[],
+        other_copies: &[],
     };
     search.search(app, &[], &[])
 }
@@ -245,12 +246,15 @@ fn spotlight_only_results_in_another_app_folder_are_loose() {
         app_folders: &[],
         user_names: &[],
         other_apps: &[],
+        other_copies: &[],
     };
     let other = home.file("Library/Application Support/GitKrakenCLI/gk_cli.log");
     let own = home.file("Library/Logs/Viewer Pro.log");
     let found = search.search(&app, &[other.clone(), own.clone()], &[]);
     assert_eq!(found.loose, [other]);
     assert!(found.confirmed.contains(&own));
+    // Found by Spotlight alone: not a guess of the search itself.
+    assert!(found.guessed.is_empty(), "{:?}", found.guessed);
 }
 
 #[test]
@@ -268,6 +272,7 @@ fn associated_files_are_added_when_they_exist() {
         app_folders: &[],
         user_names: &[],
         other_apps: &[],
+        other_copies: &[],
     };
     let kept = home.file("Documents/viewer-notes.txt");
     let gone = format!("{h}/Documents/gone.txt");
@@ -323,6 +328,7 @@ fn the_users_own_name_is_not_a_publisher() {
             app_folders: &[],
             user_names,
             other_apps: &[],
+            other_copies: &[],
         }
         .search(&app, &[], &[])
         .paths
@@ -445,6 +451,7 @@ fn another_installed_app_and_apples_files_are_never_taken() {
         app_folders: &app_folders,
         user_names: &[],
         other_apps: &others,
+        other_copies: &[],
     };
     // Spotlight (Deep) finds the other bundle by its name, and Apple's file by its content.
     let found = search.search(&app, &[serveur.clone(), apple_audio.clone()], &[]);
@@ -546,6 +553,7 @@ fn run_among_others(home: &Home, app: &SearchedApp, sensitivity: Sensitivity) ->
         app_folders: &app_folders,
         user_names: &[],
         other_apps: &others,
+        other_copies: &[],
     };
     search.search(app, &[], &[])
 }
@@ -584,6 +592,9 @@ fn a_vendor_folder_shared_with_another_installed_app_is_not_selected() {
     }
     // What only holds the vendor's name is listed for the user to decide.
     assert!(relative(&home, &found).contains(&"Library/Preferences/com.google.Keystone.Agent.plist".to_string()));
+    // The search itself guessed it: it is not shown as found by Spotlight in another app's files.
+    assert!(found.guessed.contains(&format!("{}/Library/Preferences/com.google.Keystone.Agent.plist", home.0)), "{:?}", found.guessed);
+    assert!(found.of_other_copy.is_empty(), "{:?}", found.of_other_copy);
 }
 
 /// Without another app of the vendor, the rule works as before.
@@ -716,3 +727,96 @@ fn other_apps_can_be_given_by_their_bundles() {
     assert_eq!(others[0].path, shared);
     assert_eq!(others[0].bundle_identifier, "fr.echo.serveur");
 }
+
+/// The other copies of an app: the same bundle identifier, in another place.
+#[test]
+fn other_copies_are_the_bundles_of_the_same_identifier_elsewhere() {
+    let home = Home::new("copies-at");
+    let echo = bundle(&home, "Applications/Echo.app", "dev.personal.Echo", "Echo");
+    let server = bundle(&home, "Shared/Echo Serveur.app", "fr.echo.serveur", "Echo Serveur");
+    let copy = bundle(&home, "Shared/Echo copy.app", "DEV.personal.echo", "Echo");
+    let inside = bundle(&home, "Applications/Echo.app/Contents/Helpers/Echo.app", "dev.personal.Echo", "Echo");
+    // The app itself reached through a link is not another copy.
+    let link = format!("{}/Shared/Echo link.app", home.0);
+    std::os::unix::fs::symlink(&echo, &link).unwrap();
+    let app = searched(echo.clone(), "dev.personal.Echo", "Echo");
+    let bundles = [echo.clone(), server, copy.clone(), copy.clone(), inside, link, format!("{}/Shared/Gone.app", home.0)];
+    assert_eq!(other_copies_at(&bundles, &app), [copy]);
+    // Without an identifier, nothing says two bundles are the same app.
+    let unnamed = searched(echo, "", "Echo");
+    assert!(other_copies_at(&bundles, &unnamed).is_empty());
+}
+
+/// The search of `app` while `copies` of it are installed; `spotlight` is what Spotlight found
+/// (it finds the other copy by its name).
+fn run_with_copies(home: &Home, app: &SearchedApp, copies: &[String], spotlight: &[String]) -> AppFiles {
+    let h = home.0.as_str();
+    let locations =
+        vec![format!("{h}/Library"), format!("{h}/Library/Application Support"), format!("{h}/Library/Caches"), format!("{h}/Library/Preferences")];
+    let conditions: Vec<_> = conditions(h).into_iter().map(|c| c.existing_force_paths(&|p: &str| std::path::Path::new(p).exists())).collect();
+    let skips = skip_conditions(h);
+    let app_folders = vec![format!("{h}/Applications")];
+    let others = other_apps(&app_folders, app);
+    let search = AppFileSearch {
+        home: h,
+        locations: &locations,
+        sensitivity: Sensitivity::Strict,
+        conditions: &conditions,
+        skip_conditions: &skips,
+        excluded_paths: &[],
+        app_folders: &app_folders,
+        user_names: &[],
+        other_apps: &others,
+        other_copies: copies,
+    };
+    search.search(app, spotlight, &[])
+}
+
+/// Removing a copy of an app (the one left in Downloads) selected the preferences, caches and
+/// data that the installed copy still uses. While another copy is installed, only the app
+/// asked for is selected; the rest stays listed.
+#[test]
+fn the_files_of_an_app_are_not_selected_while_another_copy_is_installed() {
+    let home = Home::new("copy-installed");
+    let installed = bundle(&home, "Applications/Viewer Pro.app", "com.example.ViewerPro", "Viewer Pro");
+    let stray = bundle(&home, "Downloads/Viewer Pro.app", "com.example.ViewerPro", "Viewer Pro");
+    let data = home.dir("Library/Application Support/Viewer Pro");
+    let cache = home.dir("Library/Caches/com.example.ViewerPro");
+    let prefs = home.file("Library/Preferences/com.example.ViewerPro.plist");
+    let app = searched(stray.clone(), "com.example.ViewerPro", "Viewer Pro");
+    let copies = other_copies_at(&[installed.clone(), stray.clone()], &app);
+    assert_eq!(copies, std::slice::from_ref(&installed));
+
+    let found = run_with_copies(&home, &app, &copies, std::slice::from_ref(&installed));
+    for listed in [&stray, &installed, &data, &cache, &prefs] {
+        assert!(found.paths.contains(listed), "{listed} not listed: {:?}", found.paths);
+    }
+    assert_eq!(selected(&home, &found), ["Downloads/Viewer Pro.app"]);
+    for kept in [&installed, &data, &cache, &prefs] {
+        assert!(found.of_other_copy.contains(kept), "{kept}: {:?}", found.of_other_copy);
+    }
+    assert!(found.guessed.is_empty(), "{:?}", found.guessed);
+
+    // The last copy takes its files with it, as before.
+    fs::remove_dir_all(&installed).unwrap();
+    let alone = run_with_copies(&home, &app, &other_copies_at(&[installed, stray], &app), &[]);
+    assert_eq!(selected(&home, &alone), ["Downloads/Viewer Pro.app", "Library/Application Support/Viewer Pro", "Library/Caches/com.example.ViewerPro", "Library/Preferences/com.example.ViewerPro.plist"]);
+    assert!(alone.of_other_copy.is_empty(), "{:?}", alone.of_other_copy);
+}
+
+/// A second version beside the first, under another file name (Xcode and Xcode-beta), is
+/// never selected with the app either.
+#[test]
+fn another_copy_under_another_name_is_not_selected() {
+    let home = Home::new("copy-renamed");
+    let beta = bundle(&home, "Applications/Viewer Pro-beta.app", "com.example.ViewerPro", "Viewer Pro");
+    let stable = bundle(&home, "Applications/Viewer Pro.app", "com.example.ViewerPro", "Viewer Pro");
+    let prefs = home.file("Library/Preferences/com.example.ViewerPro.plist");
+    let app = searched(beta.clone(), "com.example.ViewerPro", "Viewer Pro");
+    let found = run_with_copies(&home, &app, &other_copies_at(&[beta, stable.clone()], &app), std::slice::from_ref(&stable));
+    assert_eq!(selected(&home, &found), ["Applications/Viewer Pro-beta.app"]);
+    for kept in [&stable, &prefs] {
+        assert!(found.paths.contains(kept) && found.of_other_copy.contains(kept), "{kept}: {:?} {:?}", found.paths, found.of_other_copy);
+    }
+}
+

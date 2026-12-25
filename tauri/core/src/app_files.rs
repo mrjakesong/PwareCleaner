@@ -188,6 +188,9 @@ pub struct AppFileSearch<'a> {
     pub user_names: &'a [String],
     /// The other apps installed (`other_apps`): what names one of them is never listed.
     pub other_apps: &'a [OtherApp],
+    /// The other installed copies of the app (`other_copies_at`). While there is one, what
+    /// the app uses is not a leftover: it stays listed, and only the app itself is selected.
+    pub other_copies: &'a [String],
 }
 
 /// Another installed app: its bundle, bundle identifier and names. An item named after it
@@ -226,6 +229,35 @@ pub fn other_apps_at<S: AsRef<str>>(bundle_paths: &[S], app: &SearchedApp) -> Ve
             let stem = paths::deleting_extension(paths::last_component(&path)).to_string();
             let names = [text("CFBundleDisplayName"), text("CFBundleName"), Some(stem)].into_iter().flatten().collect();
             Some(OtherApp { path, bundle_identifier, names })
+        })
+        .collect()
+}
+
+/// The bundles at `bundle_paths` that are other copies of `app`: the same bundle identifier,
+/// somewhere else (the copy in /Applications of an app opened from Downloads, a second
+/// version beside the first). `bundle_paths` are installed apps only, as for `other_apps_at`.
+pub fn other_copies_at<S: AsRef<str>>(bundle_paths: &[S], app: &SearchedApp) -> Vec<String> {
+    if app.bundle_identifier.is_empty() {
+        return Vec::new();
+    }
+    // The same bundle reached through a link is not another copy.
+    let resolved = |path: &str| {
+        std::fs::canonicalize(path).ok().and_then(|p| p.to_str().map(String::from)).unwrap_or_else(|| paths::standardized(path))
+    };
+    let own = resolved(&app.path);
+    let mut seen = HashSet::new();
+    bundle_paths
+        .iter()
+        .map(|path| path.as_ref().to_string())
+        .filter(|path| {
+            let path = resolved(path);
+            // Not the app, nor a bundle inside it or around it (an iOS app in its wrapper).
+            path != own && !path.starts_with(&format!("{own}/")) && !own.starts_with(&format!("{path}/")) && seen.insert(path)
+        })
+        .filter(|path| {
+            bundle_info(path)
+                .and_then(|info| info.get("CFBundleIdentifier").and_then(plist::Value::as_string).map(str::to_string))
+                .is_some_and(|id| id.eq_ignore_ascii_case(&app.bundle_identifier))
         })
         .collect()
 }
@@ -411,6 +443,13 @@ pub struct AppFiles {
     pub loose: Vec<String>,
     /// The other paths, no longer held as loose (`LooseSpotlightMatches::record`).
     pub confirmed: Vec<String>,
+    /// Those of `loose` the search itself found on a guess (a name that only holds a part of
+    /// the app's, or a word another installed app uses too), told apart from what Spotlight
+    /// alone found for the reason shown.
+    pub guessed: Vec<String>,
+    /// Those of `loose` that are another installed copy of the app, or the app's own files
+    /// while such a copy is installed (`AppFileSearch::other_copies`).
+    pub of_other_copy: Vec<String>,
 }
 
 impl AppFileSearch<'_> {
@@ -735,8 +774,24 @@ impl AppFileSearch<'_> {
         if paths.len() == 1 && paths[0].contains(".Trash") {
             paths.clear();
         }
+        let scanned: HashSet<String> = found.iter().map(|p| paths::standardized(p)).collect();
+        let guessed: Vec<String> = paths.iter().filter(|p| loose.contains(*p) && guesses.contains(*p) && scanned.contains(*p)).cloned().collect();
+        // Another copy of the app is installed: what the app uses is still in use. Everything
+        // stays listed, but only the app asked for is selected (never the other copy, whatever
+        // its file name). What was already loose for another reason keeps that reason.
+        let mut loose = loose;
+        let mut of_other_copy = Vec::new();
+        if !self.other_copies.is_empty() {
+            let own = [paths::standardized(&app.path), paths::standardized(&bundle_to_list(&app.path))];
+            let copies: Vec<String> = self.other_copies.iter().map(|p| paths::standardized(p)).collect();
+            for path in &paths {
+                if !own.contains(path) && (loose.insert(path.clone()) || copies.contains(path)) {
+                    of_other_copy.push(path.clone());
+                }
+            }
+        }
         let (loose, confirmed): (Vec<String>, Vec<String>) = paths.iter().cloned().partition(|p| loose.contains(p));
-        AppFiles { paths, loose, confirmed }
+        AppFiles { paths, loose, confirmed, guessed, of_other_copy }
     }
 }
 

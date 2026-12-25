@@ -201,6 +201,7 @@ pub fn find_files(path: &str, settings: &Settings) -> Result<(AppInfo, app_files
     let exists = |p: &str| std::path::Path::new(p).exists();
     bundles.extend(orphan_matching::launch_services_app_paths(&pware_mac::launch_services_app_paths(), &known, &mount_points, &home, &exists));
     let other_apps = app_files::other_apps_at(&bundles, &searched);
+    let other_copies = app_files::other_copies_at(&bundles, &searched);
     let search = AppFileSearch {
         home: &home,
         locations: &locations.apps,
@@ -211,6 +212,7 @@ pub fn find_files(path: &str, settings: &Settings) -> Result<(AppInfo, app_files
         app_folders: &settings.app_folders,
         user_names: &user_names,
         other_apps: &other_apps,
+        other_copies: &other_copies,
     };
     let associated = settings.associations.get(&app.path).cloned().unwrap_or_default();
     let found = search.search(&searched, &spotlight, &associated);
@@ -226,5 +228,7 @@ pub fn files(path: &str) -> Result<serde_json::Value, String> {
         "sensitivity": format!("{:?}", settings.sensitivity),
         "paths": found.paths,
         "loose": found.loose,
+        "guessed": found.guessed,
+        "ofOtherCopy": found.of_other_copy,
     }))
 }
