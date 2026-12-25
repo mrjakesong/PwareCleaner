@@ -11,10 +11,20 @@ fn decode(json: &str) -> Option<Vec<Record>> {
     serde_json::from_str(json).ok()
 }
 
-fn temp_file(test: &str) -> PathBuf {
+/// The folder of a test, removed when the test ends, failed or not. What stayed held a folder
+/// "PwareCleaner", which the app's own search then found on the Mac where the tests run.
+struct Scratch(PathBuf);
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn temp_file(test: &str) -> (PathBuf, Scratch) {
     let dir = std::env::temp_dir().join(format!("pware-history-{test}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    dir.join("PwareCleaner/UndoHistory.json")
+    (dir.join("PwareCleaner/UndoHistory.json"), Scratch(dir))
 }
 
 fn always(_: &str) -> bool {
@@ -50,7 +60,7 @@ fn dates_follow_the_swift_format() {
 
 #[test]
 fn records_are_kept_most_recent_first_ten_at_most() {
-    let file = temp_file("cap");
+    let (file, _scratch) = temp_file("cap");
     let mut history = History::load(&file, &always);
     assert!(history.records().is_empty(), "no file: an empty history");
     for i in 0..12 {
@@ -65,12 +75,11 @@ fn records_are_kept_most_recent_first_ten_at_most() {
 
     let read_back = History::load(&file, &always);
     assert_eq!(read_back.records(), history.records());
-    std::fs::remove_dir_all(file.parent().unwrap().parent().unwrap()).unwrap();
 }
 
 #[test]
 fn removals_whose_trash_folder_is_gone_are_forgotten() {
-    let file = temp_file("stale");
+    let (file, _scratch) = temp_file("stale");
     let mut history = History::load(&file, &always);
     history.add("Kept", "/Users/me/.Trash/Kept", vec![], UNIX_EPOCH).unwrap();
     history.add("Gone", "/Users/me/.Trash/Gone", vec![], UNIX_EPOCH).unwrap();
@@ -81,12 +90,11 @@ fn removals_whose_trash_folder_is_gone_are_forgotten() {
     let mut history = History::load(&file, &always);
     history.remove_bundle_folder("/Users/me/.Trash/Kept").unwrap();
     assert!(History::load(&file, &always).records().is_empty());
-    std::fs::remove_dir_all(file.parent().unwrap().parent().unwrap()).unwrap();
 }
 
 #[test]
 fn a_damaged_record_does_not_lose_the_others() {
-    let file = temp_file("damaged");
+    let (file, _scratch) = temp_file("damaged");
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     let good = record(r#"[["/Applications/Foo.app","/Users/someone/.Trash/Foo/Foo.app"]]"#);
     let bad = record(r#"[["/Applications/Foo.app"]]"#);
@@ -95,13 +103,12 @@ fn a_damaged_record_does_not_lose_the_others() {
     assert_eq!(history.records().len(), 1);
     history.remove_ids(&[history.records()[0].id.clone()]).unwrap();
     assert!(History::load(&file, &always).records().is_empty());
-    std::fs::remove_dir_all(file.parent().unwrap().parent().unwrap()).unwrap();
 }
 
 #[test]
 fn the_swift_history_is_merged_in() {
-    let own_file = temp_file("merge-own");
-    let swift_file = temp_file("merge-swift");
+    let (own_file, _own_scratch) = temp_file("merge-own");
+    let (swift_file, _swift_scratch) = temp_file("merge-swift");
     let at = |seconds: u64| UNIX_EPOCH + std::time::Duration::from_secs(seconds);
     let pair = |n: &str| vec![FilePair { original: format!("/x/{n}"), trashed: format!("/t/{n}") }];
     let mut own = History::load(&own_file, &always);
@@ -122,7 +129,7 @@ fn the_swift_history_is_merged_in() {
 
 #[test]
 fn a_restore_in_part_keeps_only_what_is_still_in_the_trash() {
-    let file = temp_file("partial");
+    let (file, _scratch) = temp_file("partial");
     let mut history = History::load(&file, &always);
     let pairs = vec![
         FilePair { original: "/a/One".into(), trashed: "/t/One".into() },

@@ -28,6 +28,8 @@ pub struct SearchedApp {
     pub bundle_identifier: String,
     pub app_name: String,
     pub entitlements: Vec<String>,
+    /// Its app groups (`AppInfo::app_groups`), also among `entitlements`.
+    pub app_groups: Vec<String>,
     pub team_identifier: Option<String>,
     pub web_app: bool,
     pub steam: bool,
@@ -67,6 +69,9 @@ struct Keys {
     /// programs "updater" and "crashreporter" ticked com.apple.UserAccountUpdater.plist,
     /// ~/Library/Caches/com.google.GoogleUpdater or another app's build files.
     entitlements_exact: Vec<String>,
+    /// Those of `entitlements_exact` that are app groups: other apps of the vendor may belong to
+    /// them ("UBF8T346G9.Office" of Word is Excel's too).
+    app_groups: Vec<String>,
     team: Option<String>,
     /// The bundle identifiers of the bundles inside the app (login items, helpers, XPC
     /// services, extensions): "2BUA8C4S2C.com.1password.browser-helper" is 1Password's too.
@@ -127,6 +132,7 @@ impl Keys {
             company: (raw.len() == 3).then(|| match_format(raw[1])).filter(|c| c != "apple"),
             entitlements,
             entitlements_exact,
+            app_groups: app.app_groups.iter().map(|g| match_format(g)).collect(),
             team: app.team_identifier.as_deref().map(match_format),
             // Only those of the app's own publisher: an embedded framework's services
             // (org.sparkle-project.…) are in many apps.
@@ -697,8 +703,15 @@ impl AppFileSearch<'_> {
             }
         };
 
+        // An item named after an app group (~/Library/Application Scripts/UBF8T346G9.Office) may
+        // be other apps' too: listed without being selected, as the group's folder in
+        // ~/Library/Group Containers, unless something below says it is the app's.
+        let mut by_group = None;
         if keys.entitlements_exact.iter().any(|e| item_name == *e) {
-            return Some(Found::Sure);
+            if !keys.app_groups.iter().any(|g| item_name == *g) {
+                return Some(Found::Sure);
+            }
+            by_group = Some(Found::Guess);
         }
         // A program's name only held by the item is a guess: the bundle identifier, checked
         // below, can still make it sure (com.hnc.Discord.plist holds "discord" and the identifier).
@@ -716,7 +729,7 @@ impl AppFileSearch<'_> {
         let mut by_rule = None;
         if keys.use_bundle_id {
             for condition in applicable(self.conditions, &keys.bundle_id) {
-                if by_program.is_none() && condition.excludes(item_name, own_name) {
+                if by_program.is_none() && by_group.is_none() && condition.excludes(item_name, own_name) {
                     return None;
                 }
                 match by_condition(condition, self.conditions, item_name, own_name, keys, others) {
@@ -727,7 +740,7 @@ impl AppFileSearch<'_> {
             }
         }
         if app.web_app {
-            return sure(contains(&keys.bundle_id)).or(by_program);
+            return sure(contains(&keys.bundle_id)).or(by_program).or(by_group);
         }
         if (keys.use_bundle_id && contains(&keys.bundle_id))
             || keys.base_bundle_id.as_deref().is_some_and(contains)
@@ -746,8 +759,8 @@ impl AppFileSearch<'_> {
         if by_name == Some(Found::Sure) || by_rule.is_none() && by_name.is_some() {
             return by_name;
         }
-        if by_rule.is_some() {
-            return by_rule;
+        if by_rule.is_some() || by_group.is_some() {
+            return by_rule.or(by_group);
         }
         let guessed = (!strict && contains(&keys.last_two_components))
             || (deep && keys.company.as_deref().is_some_and(|c| !self.is_user_name(c) && has_words(own_name, c)))

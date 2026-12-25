@@ -2,16 +2,39 @@
 
 use crate::thinner::{CPU_TYPE_ARM64, CPU_TYPE_X86_64, NATIVE_CPU_TYPE};
 
+/// A folder of a test, removed when the test ends, failed or not. What stayed held items named
+/// after the app, which its own search then found on the Mac where the tests run.
+pub struct Scratch(String);
+
+impl std::ops::Deref for Scratch {
+    type Target = String;
+    fn deref(&self) -> &String {
+        &self.0
+    }
+}
+
+impl std::fmt::Display for Scratch {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 /// A new empty folder under the system temporary directory, by its real path (on macOS the
 /// temporary directory is reached through the /var symbolic link).
-pub fn scratch(label: &str) -> String {
+pub fn scratch(label: &str) -> Scratch {
     use std::sync::atomic::{AtomicUsize, Ordering};
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     let base = std::env::temp_dir()
         .join(format!("pware-helper-tests-{label}-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::SeqCst)));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
-    std::fs::canonicalize(&base).unwrap().to_str().unwrap().to_string()
+    Scratch(std::fs::canonicalize(&base).unwrap().to_str().unwrap().to_string())
 }
 
 pub fn other_cpu_type() -> u32 {

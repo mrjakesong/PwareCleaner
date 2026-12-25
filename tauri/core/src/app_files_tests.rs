@@ -947,3 +947,27 @@ fn the_apps_subfolder_of_a_shared_vendor_folder_is_listed() {
         assert!(!listed.iter().any(|p| p == "Library/Application Support/Acme" || p.contains("Beta")), "{sensitivity:?}: {listed:?}");
     }
 }
+
+/// The groups of Word are those of Excel: uninstalling Word selected Excel's scripts and
+/// settings, under the name of the group (~/Library/Group Containers never was).
+#[test]
+fn what_is_named_after_an_app_group_is_not_selected() {
+    let home = Home::new("app-group");
+    let groups = ["UBF8T346G9.Office", "UBF8T346G9.com.microsoft.Word.shared"];
+    let word = SearchedApp {
+        entitlements: ["UBF8T346G9.Office", "UBF8T346G9.com.microsoft.Word.shared", "Setup Assistant"].map(String::from).to_vec(),
+        app_groups: groups.map(String::from).to_vec(),
+        ..searched(bundle(&home, "Applications/Microsoft Word.app", "com.microsoft.Word", "Microsoft Word"), "com.microsoft.Word", "Microsoft Word")
+    };
+    let shared = [home.dir("Library/Caches/UBF8T346G9.Office"), home.file("Library/Preferences/UBF8T346G9.Office.plist")];
+    let own = ["Library/Caches/UBF8T346G9.com.microsoft.Word.shared", "Library/Caches/Setup Assistant", "Library/Caches/com.microsoft.Word"];
+    own.iter().for_each(|path| drop(home.dir(path)));
+    for sensitivity in [Sensitivity::Strict, Sensitivity::Enhanced, Sensitivity::Deep] {
+        let files = run_among_others(&home, &word, sensitivity);
+        for path in &shared {
+            assert!(files.paths.contains(path) && files.loose.contains(path), "{path}: {:?} {:?}", files.paths, files.loose);
+        }
+        let ticked = selected(&home, &files);
+        assert!(own.iter().all(|path| ticked.contains(&path.to_string())), "{ticked:?}");
+    }
+}

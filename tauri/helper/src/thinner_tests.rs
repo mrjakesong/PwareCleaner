@@ -52,7 +52,6 @@ fn one_binary() {
         assert!(!thin_file(&path), "refused: {label}");
         assert_eq!(&read(&path), bytes, "file unchanged: {label}");
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -103,13 +102,12 @@ fn bundles() {
     assert!(thin_bundle(&format!("{root}/outside"), &policy, true).is_err(), "a path refused by the policy");
     assert!(thin_bundle(&format!("{root}/./Fake.app"), &policy, true).is_err(), "a path that is not normalized");
     // Reached through a link in its path: accepted as given, refused where it really is.
-    std::os::unix::fs::symlink(&root, format!("{outside}/scratch-link")).unwrap();
+    std::os::unix::fs::symlink(&*root, format!("{outside}/scratch-link")).unwrap();
     let app_real = app.clone();
     let refuse_real = move |p: &str| (p == app_real).then(|| "refused".to_string());
     let error = thin_bundle(&format!("{outside}/scratch-link/Fake.app"), &refuse_real, true).unwrap_err();
     assert!(error.contains("real path"), "{error}");
     assert_eq!(read(&format!("{app}/Contents/MacOS/tool")), fat, "nothing thinned");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A universal binary whose table gives each slice a subtype.
@@ -178,7 +176,6 @@ fn slice_choice_and_savings() {
     assert_eq!(size, standard_fat_binary().len() as u64 + 5);
     assert_eq!(saved, (standard_fat_binary().len() - native_slice().len()) as u64);
     assert_eq!(read(&format!("{app}/Contents/MacOS/tool")), standard_fat_binary());
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// Apple's "Updating Mac Software": signed code rewritten in place can be killed the next time
@@ -204,9 +201,8 @@ fn a_thinned_binary_is_a_new_file_with_the_same_permissions() {
     let mut old = Vec::new();
     std::io::Read::read_to_end(&mut &held, &mut old).unwrap();
     assert_eq!(old, standard_fat_binary(), "the file a program still holds is untouched");
-    let names: Vec<String> = std::fs::read_dir(&root).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    let names: Vec<String> = std::fs::read_dir(&*root).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
     assert_eq!(names, ["tool"], "nothing is left beside it");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// What an interrupted thinning left behind is removed by the next one; a binary with a
@@ -227,5 +223,4 @@ fn leftovers_are_removed_and_hard_links_refused() {
     write_bytes(&linked, &standard_fat_binary());
     std::fs::hard_link(&linked, format!("{root}/other-name")).unwrap();
     assert!(!thin_file(&linked) && read(&linked) == standard_fat_binary());
-    let _ = std::fs::remove_dir_all(&root);
 }
