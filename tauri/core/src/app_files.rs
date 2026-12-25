@@ -821,22 +821,6 @@ impl AppFileSearch<'_> {
         all.sort();
         all.dedup();
         let also_found: HashSet<String> = containers.iter().chain(&included).map(|p| paths::standardized(p)).collect();
-        // A folder found on a guess does not stand for what is the app's for sure inside it:
-        // the folder leaves the list, its sure content stays (and stays selected). A vendor's
-        // folder that holds other things too leaves it for the entry named after the app.
-        let is_guess = |p: &String| guesses.contains(p) && !also_found.contains(p);
-        let guessed_over_sure: HashSet<String> = all
-            .iter()
-            .filter(|p| is_guess(p))
-            .filter(|p| {
-                let inside = format!("{p}/");
-                all.iter().any(|q| q.starts_with(&inside) && (gave_way.contains(*p) || !is_guess(q)))
-            })
-            .cloned()
-            .collect();
-        all.retain(|p| !guessed_over_sure.contains(p));
-        let mut paths = outermost(all);
-
         let loose: HashSet<String> = spotlight_only
             .iter()
             .map(|p| paths::standardized(p))
@@ -846,6 +830,26 @@ impl AppFileSearch<'_> {
             })
             .chain(guesses.iter().filter(|p| !also_found.contains(*p)).cloned())
             .collect();
+
+        // A folder found on a guess does not stand for what is the app's for sure inside it:
+        // the folder leaves the list, its sure content stays (and stays selected). It stands for
+        // the rest, never selected either: the 490 files that Spotlight found in the folder of
+        // the app's sources made as many lines. A vendor's folder that holds other things too
+        // leaves the list for the entry named after the app.
+        let is_guess = |p: &String| guesses.contains(p) && !also_found.contains(p);
+        let bundle = paths::standardized(&bundle_to_list(&app.path));
+        let is_selected = |p: &String| *p == bundle || !loose.contains(p) && !app_protection::is_user_content_path(p, self.home);
+        let guessed_over_sure: HashSet<String> = all
+            .iter()
+            .filter(|p| is_guess(p))
+            .filter(|p| {
+                let inside = format!("{p}/");
+                all.iter().any(|q| q.starts_with(&inside) && (gave_way.contains(*p) || is_selected(q)))
+            })
+            .cloned()
+            .collect();
+        all.retain(|p| !guessed_over_sure.contains(p));
+        let mut paths = outermost(all);
 
         for file in associated {
             if !paths.contains(file) && std::path::Path::new(file).exists() {

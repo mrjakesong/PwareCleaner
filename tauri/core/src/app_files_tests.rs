@@ -230,6 +230,36 @@ fn spotlight_strict_keeps_exact_names_only() {
     assert_eq!(spotlight_results(results, &app, Sensitivity::Enhanced).len(), 4);
 }
 
+/// The folder of the app's sources, in the home folder, is listed for its name: what Spotlight
+/// finds in it is never selected, and took its place line by line. The app in it is selected.
+#[test]
+fn a_folder_stands_for_what_is_not_selected_inside_it() {
+    let home = Home::new("folder-stands");
+    let sources = home.dir("viewerpro-src");
+    let built = home.file("viewerpro-src/target/Viewer Pro");
+    let object = home.file("viewerpro-src/target/com.example.ViewerPro.o");
+    let locations = vec![home.0.clone()];
+    let search = AppFileSearch {
+        home: &home.0,
+        locations: &locations,
+        sensitivity: Sensitivity::Deep,
+        conditions: &[],
+        skip_conditions: &[],
+        excluded_paths: &[],
+        app_folders: &[],
+        user_names: &[],
+        other_apps: &[],
+        other_copies: &[],
+    };
+    let found = search.search(&viewer(&home), &[built.clone(), object.clone()], &[]);
+    assert_eq!(found.paths, [home.dir("Applications/Viewer Pro.app"), sources.clone()]);
+    assert_eq!(found.loose, std::slice::from_ref(&sources));
+
+    let inside = SearchedApp { path: home.dir("viewerpro-src/Viewer Pro.app"), ..viewer(&home) };
+    let found = search.search(&inside, &[built, object], &[]);
+    assert!(found.confirmed.contains(&inside.path) && !found.paths.contains(&sources), "{:?}", found.paths);
+}
+
 /// Spotlight gives its results in an order that changes: past the limit, the folder that holds
 /// them all was in the list one time out of two, and its content in its place the other time.
 #[test]
