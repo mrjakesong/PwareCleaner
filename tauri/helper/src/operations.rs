@@ -1,5 +1,6 @@
 //! The log of what was done with administrator rights: one entry per operation, with its
-//! date, who asked for it, the items and how it ended (done, or the reason of the refusal).
+//! date, who asked for it, the items and how it ended (done, or not done and why: refused by the
+//! rules of the helper, or failed).
 //!
 //! What runs as root (the helper, a command under sudo) writes to `SYSTEM_FILE`, a file of
 //! root that administrators can read. What the app has done behind the administrator password
@@ -64,7 +65,7 @@ pub fn took_the_log(paths: &[String]) -> bool {
     paths.iter().any(|p| p == SYSTEM_FILE || SYSTEM_FILE.starts_with(&format!("{p}/")))
 }
 
-/// One entry: a line that starts with the date, then its items and the reason of a failure,
+/// One entry: a line that starts with the date, then its items and why it was not done,
 /// each indented. Characters that would break the line or change how it reads are escaped, so
 /// that no file name can pass for an entry.
 fn entry(date: &str, operation: &str, details: &[String], user: Option<u32>, outcome: Result<&str, &str>) -> String {
@@ -72,7 +73,7 @@ fn entry(date: &str, operation: &str, details: &[String], user: Option<u32>, out
     let (state, reason) = match outcome {
         Ok("") => ("done".to_string(), ""),
         Ok(result) => (format!("done, {}", plain(result)), ""),
-        Err(reason) => ("FAILED".to_string(), reason),
+        Err(reason) => ("NOT DONE".to_string(), reason),
     };
     let mut text = format!("{date}{by}  {}: {state}\n", plain(operation));
     for detail in details {

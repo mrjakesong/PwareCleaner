@@ -109,7 +109,7 @@ fn handle(request: &pware_xpc::Message, requirement: &str) -> Option<pware_xpc::
             Some(path) => {
                 let thinned = pware_helper::thinner::thin_bundle(&path, &pware_helper::policy::validate_app_bundle, true)
                     .map_err(|e| format!("Bundle thinning rejected: {e}"));
-                let result = thinned.as_ref().map(|done| format!("{} files, {} -> {} bytes", done.thinned, done.pre, done.post));
+                let result = thinned.as_ref().map(|done| format!("programs thinned: {}, {} -> {} bytes", done.thinned, done.pre, done.post));
                 note("thin app", &[path], result.as_deref().map_err(|e| *e));
                 thinned.map(|done| {
                     reply.set_i64("thinned", done.thinned as i64);

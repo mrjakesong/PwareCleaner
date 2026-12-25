@@ -18,7 +18,7 @@ fn an_entry_says_what_when_who_and_how_it_ended() {
     );
     assert_eq!(
         entry(DATE, "launchctl bootout system/com.example.x", &[], None, Err("Boot-out failed: 5: Input/output error\n")),
-        "2026-12-25 21:40:11 +0100  launchctl bootout system/com.example.x: FAILED\n    ! Boot-out failed: 5: Input/output error\n"
+        "2026-12-25 21:40:11 +0100  launchctl bootout system/com.example.x: NOT DONE\n    ! Boot-out failed: 5: Input/output error\n"
     );
     assert_eq!(entry(DATE, "thin", &[], None, Ok("3 files")), "2026-12-25 21:40:11 +0100  thin: done, 3 files\n");
 }
