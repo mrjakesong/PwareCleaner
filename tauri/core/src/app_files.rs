@@ -188,6 +188,9 @@ pub struct AppFileSearch<'a> {
     pub user_names: &'a [String],
     /// The other apps installed (`other_apps`): what names one of them is never listed.
     pub other_apps: &'a [OtherApp],
+    /// The other installed copies of the app (`other_copies_at`). While there is one, what
+    /// the app uses is not a leftover: it stays listed, and only the app itself is selected.
+    pub other_copies: &'a [String],
 }
 
 /// Another installed app: its bundle, bundle identifier and names. An item named after it
@@ -203,8 +206,18 @@ pub struct OtherApp {
 /// The apps of `folders` other than `app` (another copy of it, same bundle identifier, is not
 /// another app), read from their Info.plist only.
 pub fn other_apps<S: AsRef<str>>(folders: &[S], app: &SearchedApp) -> Vec<OtherApp> {
-    crate::app_list::collect_app_paths(folders, true, "")
-        .into_iter()
+    other_apps_at(&crate::app_list::collect_app_paths(folders, true, ""), app)
+}
+
+/// The same for the bundles at `bundle_paths`: those of the app folders, and the apps installed
+/// elsewhere (Discord in ~/Library/Application Support/discord, an app in /Users/Shared), whose
+/// files an uninstallation took as leftovers when only the app folders were looked at.
+pub fn other_apps_at<S: AsRef<str>>(bundle_paths: &[S], app: &SearchedApp) -> Vec<OtherApp> {
+    let mut seen = HashSet::new();
+    bundle_paths
+        .iter()
+        .map(|path| path.as_ref().to_string())
+        .filter(|path| seen.insert(paths::standardized(path)))
         .filter(|path| paths::standardized(path) != paths::standardized(&app.path))
         .filter_map(|path| {
             let info = bundle_info(&path)?;
@@ -216,6 +229,35 @@ pub fn other_apps<S: AsRef<str>>(folders: &[S], app: &SearchedApp) -> Vec<OtherA
             let stem = paths::deleting_extension(paths::last_component(&path)).to_string();
             let names = [text("CFBundleDisplayName"), text("CFBundleName"), Some(stem)].into_iter().flatten().collect();
             Some(OtherApp { path, bundle_identifier, names })
+        })
+        .collect()
+}
+
+/// The bundles at `bundle_paths` that are other copies of `app`: the same bundle identifier,
+/// somewhere else (the copy in /Applications of an app opened from Downloads, a second
+/// version beside the first). `bundle_paths` are installed apps only, as for `other_apps_at`.
+pub fn other_copies_at<S: AsRef<str>>(bundle_paths: &[S], app: &SearchedApp) -> Vec<String> {
+    if app.bundle_identifier.is_empty() {
+        return Vec::new();
+    }
+    // The same bundle reached through a link is not another copy.
+    let resolved = |path: &str| {
+        std::fs::canonicalize(path).ok().and_then(|p| p.to_str().map(String::from)).unwrap_or_else(|| paths::standardized(path))
+    };
+    let own = resolved(&app.path);
+    let mut seen = HashSet::new();
+    bundle_paths
+        .iter()
+        .map(|path| path.as_ref().to_string())
+        .filter(|path| {
+            let path = resolved(path);
+            // Not the app, nor a bundle inside it or around it (an iOS app in its wrapper).
+            path != own && !path.starts_with(&format!("{own}/")) && !own.starts_with(&format!("{path}/")) && seen.insert(path)
+        })
+        .filter(|path| {
+            bundle_info(path)
+                .and_then(|info| info.get("CFBundleIdentifier").and_then(plist::Value::as_string).map(str::to_string))
+                .is_some_and(|id| id.eq_ignore_ascii_case(&app.bundle_identifier))
         })
         .collect()
 }
@@ -271,6 +313,8 @@ enum Found {
 struct OtherKeys {
     /// Bundle identifiers of at least two parts.
     ids: Vec<String>,
+    /// Every bundle identifier, whatever its length.
+    all_ids: Vec<String>,
     names: HashSet<String>,
     bundles: HashSet<String>,
 }
@@ -284,6 +328,11 @@ impl OtherKeys {
                 .filter(|o| o.bundle_identifier.split('.').filter(|p| !p.is_empty()).count() >= 2)
                 .map(|o| match_format(&o.bundle_identifier))
                 .filter(|id| id.chars().count() >= 6 && *id != keys.bundle_id)
+                .collect(),
+            all_ids: others
+                .iter()
+                .map(|o| match_format(&o.bundle_identifier))
+                .filter(|id| !id.is_empty() && *id != keys.bundle_id)
                 .collect(),
             names: others
                 .iter()
@@ -303,6 +352,44 @@ impl OtherKeys {
         let own = keys.use_bundle_id && !keys.bundle_id.is_empty() && item_name.contains(keys.bundle_id.as_str());
         self.ids.iter().any(|id| item_name.contains(id.as_str()) && !(own && keys.bundle_id.len() >= id.len()))
     }
+
+    /// Another installed app has `word` in its bundle identifier or in a name: an item that
+    /// only holds the word may be that app's ("google" of Chrome's rule with Google Drive
+    /// installed).
+    fn share_word(&self, word: &str) -> bool {
+        self.all_ids.iter().any(|id| id.contains(word)) || self.names.iter().any(|name| name.contains(word))
+    }
+
+    /// Another installed app follows the rule `condition` too (another app of JetBrains).
+    fn share_rule(&self, condition: &Condition, conditions: &[Condition]) -> bool {
+        self.all_ids.iter().any(|id| applicable(conditions, id).iter().any(|c| c.bundle_id == condition.bundle_id))
+    }
+}
+
+/// The rules of `conditions` for the app of bundle identifier `id` (in `match_format`): those
+/// whose identifier is in it, without the ones whose identifier is in another's. VS Code
+/// Insiders (com.microsoft.VSCodeInsiders) followed the rule of VS Code (com.microsoft.VSCode)
+/// as well, which left out its own files ("insiders") and selected VS Code's folder.
+fn applicable<'c>(conditions: &'c [Condition], id: &str) -> Vec<&'c Condition> {
+    let fitting: Vec<&Condition> = conditions.iter().filter(|c| !c.bundle_id.is_empty() && id.contains(c.bundle_id.as_str())).collect();
+    fitting
+        .iter()
+        .filter(|c| !fitting.iter().any(|longer| longer.bundle_id != c.bundle_id && longer.bundle_id.contains(c.bundle_id.as_str())))
+        .copied()
+        .collect()
+}
+
+/// Words of a rule shorter than this are compared to the start of the words of a name: "logi"
+/// of Logi Options+ is in "Logitech" and "LogiOptionsPlus", not in "technologies".
+const SHORT_WORD: usize = 5;
+
+/// Whether an item's name holds the word of a rule (`item_name` in `match_format`, `own_name`
+/// as written).
+fn holds_word(item_name: &str, own_name: &str, word: &str) -> bool {
+    if word.is_empty() || !item_name.contains(word) {
+        return false;
+    }
+    word.chars().count() >= SHORT_WORD || words(own_name).iter().any(|w| w.starts_with(word))
 }
 
 /// The words of a name: split at what is not a letter or a digit and where the case changes
@@ -356,6 +443,13 @@ pub struct AppFiles {
     pub loose: Vec<String>,
     /// The other paths, no longer held as loose (`LooseSpotlightMatches::record`).
     pub confirmed: Vec<String>,
+    /// Those of `loose` the search itself found on a guess (a name that only holds a part of
+    /// the app's, or a word another installed app uses too), told apart from what Spotlight
+    /// alone found for the reason shown.
+    pub guessed: Vec<String>,
+    /// Those of `loose` that are another installed copy of the app, or the app's own files
+    /// while such a copy is installed (`AppFileSearch::other_copies`).
+    pub of_other_copy: Vec<String>,
 }
 
 impl AppFileSearch<'_> {
@@ -389,7 +483,7 @@ impl AppFileSearch<'_> {
             if others.owns(&item_name, path, &keys) || self.is_other_bundle(path, &keys) {
                 continue;
             }
-            let found_as = self.matches(&item_name, path, app, &keys).unwrap_or(Found::Guess);
+            let found_as = self.matches(&item_name, path, app, &keys, &others).unwrap_or(Found::Guess);
             if found_as == Found::Guess && is_apple_item(&item_name, &keys) {
                 continue;
             }
@@ -399,7 +493,7 @@ impl AppFileSearch<'_> {
             spotlight_kept.push(path.clone());
         }
         let containers = containers_of(&app.bundle_identifier, self.home);
-        self.finish(app, found, containers, &spotlight_kept, associated, &guesses)
+        self.finish(app, &keys, &others, found, containers, &spotlight_kept, associated, &guesses)
     }
 
     /// A bundle of another app (another bundle identifier): never listed, never searched into.
@@ -421,7 +515,7 @@ impl AppFileSearch<'_> {
             && depth == 2
             && !crate::protected_folders::LIBRARY_STANDARD_FOLDER_NAMES.contains(&paths::last_component(folder));
         let mut app_entries = BTreeSet::new();
-        let mut vendor_guess = false;
+        let mut guessed_entries = HashSet::new();
         let mut subfolders = Vec::new();
         for name in &names {
             let path = format!("{}/{name}", folder.trim_end_matches('/'));
@@ -435,7 +529,9 @@ impl AppFileSearch<'_> {
                 if !self.is_skipped(&item_name, &path) {
                     if let Some(found_as) = self.judge(&item_name, &path, scan) {
                         app_entries.insert(name.clone());
-                        vendor_guess |= found_as == Found::Guess;
+                        if found_as == Found::Guess {
+                            guessed_entries.insert(name.clone());
+                        }
                     }
                 }
             } else {
@@ -460,8 +556,12 @@ impl AppFileSearch<'_> {
         if in_vendor_folder {
             // The vendor's folder (/Library/Objective-See instead of /Library/Objective-See/LuLu)
             // only when nothing else is in it.
-            for path in app_protection::vendor_folder_leftovers(folder, &names, &app_entries) {
-                if vendor_guess {
+            // The folder is a guess when one of its entries is; an entry listed alone keeps its own.
+            let leftovers = app_protection::vendor_folder_leftovers(folder, &names, &app_entries);
+            let whole_folder = leftovers.len() == 1 && leftovers[0] == paths::standardized(folder);
+            for path in leftovers {
+                let guess = if whole_folder { !guessed_entries.is_empty() } else { guessed_entries.contains(paths::last_component(&path)) };
+                if guess {
                     scan.guesses.insert(paths::standardized(&path));
                 }
                 scan.found.insert(path);
@@ -475,7 +575,7 @@ impl AppFileSearch<'_> {
     /// `matches`, but an item of Apple's (com.apple.…) is never taken on a guess for an app
     /// that is not Apple's: "personal" of dev.personal.Echo took com.apple.PersonalAudio.plist.
     fn judge(&self, item_name: &str, path: &str, scan: &Scan) -> Option<Found> {
-        let found_as = self.matches(item_name, path, scan.app, scan.keys)?;
+        let found_as = self.matches(item_name, path, scan.app, scan.keys, scan.others)?;
         (found_as == Found::Sure || !is_apple_item(item_name, scan.keys)).then_some(found_as)
     }
 
@@ -490,7 +590,7 @@ impl AppFileSearch<'_> {
 
     /// Whether the item named `item_name` (in `match_format`, without its extension for a
     /// file) belongs to the app, and how sure that is.
-    fn matches(&self, item_name: &str, path: &str, app: &SearchedApp, keys: &Keys) -> Option<Found> {
+    fn matches(&self, item_name: &str, path: &str, app: &SearchedApp, keys: &Keys, others: &OtherKeys) -> Option<Found> {
         let strict = self.sensitivity == Sensitivity::Strict;
         let deep = self.sensitivity == Sensitivity::Deep;
         let name = paths::last_component(path);
@@ -536,14 +636,27 @@ impl AppFileSearch<'_> {
         if by_program == Some(Found::Sure) {
             return by_program;
         }
-        for condition in self.conditions {
-            if keys.use_bundle_id && keys.bundle_id.contains(condition.bundle_id.as_str()) {
-                if by_program.is_none() && condition.exclude.iter().any(|w| item_name.contains(w.as_str())) {
+        // The item's own name, as written: the words of a rule and the publisher's name are
+        // compared to its words ("personal" of dev.personal.Echo is not in "CorePersonalization").
+        let own_name = if paths::extension(name).is_some() && !std::path::Path::new(path).is_dir() { paths::deleting_extension(name) } else { name };
+        // A word of the app's rule makes the item the app's, unless another installed app has
+        // the word in its identifier or name, or follows the same rule: the item is then
+        // listed without being selected, when nothing below says it is the app's.
+        let mut by_rule = None;
+        if keys.use_bundle_id {
+            for condition in applicable(self.conditions, &keys.bundle_id) {
+                if by_program.is_none() && condition.excludes(item_name, own_name) {
                     return None;
                 }
-                if condition.include.iter().any(|w| item_name.contains(w.as_str())) {
+                let held: Vec<&String> = condition.include.iter().filter(|w| holds_word(item_name, own_name, w)).collect();
+                if held.is_empty() {
+                    continue;
+                }
+                let shared = others.share_rule(condition, self.conditions) || held.iter().all(|w| others.share_word(w));
+                if !shared {
                     return Some(Found::Sure);
                 }
+                by_rule = Some(Found::Guess);
             }
         }
         if app.web_app {
@@ -563,12 +676,12 @@ impl AppFileSearch<'_> {
             .flatten()
             .filter_map(|key| has(key))
             .min_by_key(|f| *f != Found::Sure);
-        if by_name.is_some() {
+        if by_name == Some(Found::Sure) || by_rule.is_none() && by_name.is_some() {
             return by_name;
         }
-        // The publisher's name as whole words of the item's own name: "personal" of
-        // dev.personal.Echo is not in "CorePersonalization".
-        let own_name = if paths::extension(name).is_some() && !std::path::Path::new(path).is_dir() { paths::deleting_extension(name) } else { name };
+        if by_rule.is_some() {
+            return by_rule;
+        }
         let guessed = (!strict && contains(&keys.last_two_components))
             || (deep && keys.company.as_deref().is_some_and(|c| !self.is_user_name(c) && has_words(own_name, c)))
             || (deep && keys.team.as_deref().is_some_and(contains));
@@ -582,25 +695,31 @@ impl AppFileSearch<'_> {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn finish(
         &self,
         app: &SearchedApp,
+        keys: &Keys,
+        others: &OtherKeys,
         found: BTreeSet<String>,
         containers: Vec<String>,
         spotlight: &[String],
         associated: &[String],
         guesses: &HashSet<String>,
     ) -> AppFiles {
-        let forced = |include: bool| -> Vec<String> {
-            let id = match_format(&app.bundle_identifier);
-            self.conditions
-                .iter()
-                .filter(|c| id.contains(c.bundle_id.as_str()))
-                .flat_map(|c| if include { c.include_force.clone() } else { c.exclude_force.clone() })
-                .collect()
-        };
-        let included = forced(true);
-        let excluded: HashSet<String> = forced(false).iter().map(|p| paths::standardized(p)).collect();
+        // The folders of the app's rule. While another installed app follows the same rule
+        // (another app of JetBrains), such a folder is theirs too: only what is named after
+        // the app in it is taken.
+        let rules = applicable(self.conditions, &match_format(&app.bundle_identifier));
+        let mut included: Vec<String> = Vec::new();
+        for rule in &rules {
+            if others.share_rule(rule, self.conditions) {
+                included.extend(rule.include_force.iter().flat_map(|folder| entries_named_after(folder, keys, others)));
+            } else {
+                included.extend(rule.include_force.iter().cloned());
+            }
+        }
+        let excluded: HashSet<String> = rules.iter().flat_map(|c| &c.exclude_force).map(|p| paths::standardized(p)).collect();
         let spotlight_only: Vec<&String> = spotlight.iter().filter(|p| !found.contains(*p)).collect();
         let exclusions: Vec<String> =
             self.excluded_paths.iter().map(|p| match_format(p)).filter(|p| !p.is_empty()).collect();
@@ -621,9 +740,22 @@ impl AppFileSearch<'_> {
             .collect();
         all.sort();
         all.dedup();
+        let also_found: HashSet<String> = containers.iter().chain(&included).map(|p| paths::standardized(p)).collect();
+        // A folder found on a guess does not stand for what is the app's for sure inside it:
+        // the folder leaves the list, its sure content stays (and stays selected).
+        let is_guess = |p: &String| guesses.contains(p) && !also_found.contains(p);
+        let guessed_over_sure: HashSet<String> = all
+            .iter()
+            .filter(|p| is_guess(p))
+            .filter(|p| {
+                let inside = format!("{p}/");
+                all.iter().any(|q| q.starts_with(&inside) && !is_guess(q))
+            })
+            .cloned()
+            .collect();
+        all.retain(|p| !guessed_over_sure.contains(p));
         let mut paths = outermost(all);
 
-        let also_found: HashSet<String> = containers.iter().chain(&included).map(|p| paths::standardized(p)).collect();
         let loose: HashSet<String> = spotlight_only
             .iter()
             .map(|p| paths::standardized(p))
@@ -642,8 +774,24 @@ impl AppFileSearch<'_> {
         if paths.len() == 1 && paths[0].contains(".Trash") {
             paths.clear();
         }
+        let scanned: HashSet<String> = found.iter().map(|p| paths::standardized(p)).collect();
+        let guessed: Vec<String> = paths.iter().filter(|p| loose.contains(*p) && guesses.contains(*p) && scanned.contains(*p)).cloned().collect();
+        // Another copy of the app is installed: what the app uses is still in use. Everything
+        // stays listed, but only the app asked for is selected (never the other copy, whatever
+        // its file name). What was already loose for another reason keeps that reason.
+        let mut loose = loose;
+        let mut of_other_copy = Vec::new();
+        if !self.other_copies.is_empty() {
+            let own = [paths::standardized(&app.path), paths::standardized(&bundle_to_list(&app.path))];
+            let copies: Vec<String> = self.other_copies.iter().map(|p| paths::standardized(p)).collect();
+            for path in &paths {
+                if !own.contains(path) && (loose.insert(path.clone()) || copies.contains(path)) {
+                    of_other_copy.push(path.clone());
+                }
+            }
+        }
         let (loose, confirmed): (Vec<String>, Vec<String>) = paths.iter().cloned().partition(|p| loose.contains(p));
-        AppFiles { paths, loose, confirmed }
+        AppFiles { paths, loose, confirmed, guessed, of_other_copy }
     }
 }
 
@@ -655,6 +803,27 @@ struct Scan<'s> {
     found: &'s mut BTreeSet<String>,
     /// Standardized paths found on a guess only.
     guesses: &'s mut HashSet<String>,
+}
+
+/// The entries of `folder` named after the app, a version aside ("PyCharm2024.1" for PyCharm),
+/// and that are not another installed app's.
+fn entries_named_after(folder: &str, keys: &Keys, others: &OtherKeys) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(folder) else { return Vec::new() };
+    let names = [Some(&keys.app_name), Some(&keys.bundle_file_name), keys.app_name_stripped.as_ref()];
+    let mut found: Vec<String> = entries
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            let path = format!("{}/{name}", folder.trim_end_matches('/'));
+            let item_name = item_name_of(&name, entry.file_type().is_ok_and(|t| t.is_dir()));
+            let named = names.iter().flatten().any(|key| {
+                key.chars().count() >= 3 && item_name.strip_prefix(key.as_str()).is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit()))
+            });
+            (named && !others.owns(&item_name, &path, keys)).then_some(path)
+        })
+        .collect();
+    found.sort();
+    found
 }
 
 /// An item's name as the keys are compared to it: in `match_format`, without the extension of

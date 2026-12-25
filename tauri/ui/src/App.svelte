@@ -76,6 +76,33 @@
 
   let pageButton: HTMLButtonElement | undefined = $state();
 
+  // The buttons of a page float at the right of the bar (.toolbar-group of lib/base.css),
+  // outside its line: the title is told how much room they take, to stop before them
+  // instead of running under them in a narrow window.
+  let pageElement: HTMLDivElement | undefined = $state();
+  let buttonsWidth = $state(0);
+  $effect(() => {
+    const root = pageElement;
+    if (!root) return;
+    let group: Element | null = null;
+    const sizes = new ResizeObserver(() => (buttonsWidth = group ? group.getBoundingClientRect().width : 0));
+    const find = () => {
+      const found = root.querySelector(".toolbar-group");
+      if (found === group) return;
+      if (group) sizes.unobserve(group);
+      group = found;
+      if (group) sizes.observe(group);
+      else buttonsWidth = 0;
+    };
+    const tree = new MutationObserver(find);
+    tree.observe(root, { childList: true, subtree: true });
+    find();
+    return () => {
+      tree.disconnect();
+      sizes.disconnect();
+    };
+  });
+
   // Checked once at launch, as the Swift app does.
   void checkPermissions().catch(() => {});
 
@@ -114,7 +141,7 @@
 </script>
 
 <div class="window">
-  <div class="toolbar" data-tauri-drag-region>
+  <div class="toolbar" data-tauri-drag-region style:padding-right="{buttonsWidth > 0 ? buttonsWidth + 24 : 12}px">
     <button
       bind:this={pageButton}
       class="page-button"
@@ -174,7 +201,7 @@
     <AnnouncementSheet onclose={() => (showAnnouncement = false)} />
   {/if}
 
-  <div class="page">
+  <div class="page" bind:this={pageElement}>
   {#if page.key === "applications"}
     <div class="applications">
       <div class="sidebar" style:width="{sidebarWidth.value}px">
@@ -282,7 +309,14 @@
   .page-title {
     display: flex;
     flex-direction: column;
+    flex: 1;
+    min-width: 0;
     line-height: 1.2;
+  }
+  .page-title span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .page-title .title {
     font-size: var(--font-title2);

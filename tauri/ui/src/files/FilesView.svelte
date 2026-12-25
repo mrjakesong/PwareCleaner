@@ -207,7 +207,8 @@
       consoleLine("Apps", result.error ? `✓ Completed partial deletion for ${info.name}` : `✓ Completed full deletion for ${info.name}`);
       const gone = new Set(result.gone);
       files = files.filter((f) => !gone.has(f.path));
-      selected = new Set();
+      // After a failure, what could not be removed stays ticked, ready to be tried again.
+      selected = result.error ? new Set([...selected].filter((path) => !gone.has(path))) : new Set();
       trashError = result.error ? { noFullDiskAccess: result.noFullDiskAccess } : null;
       if (result.appRemoved) forgetApp(app.path);
       // With "Homebrew cleanup" on, Homebrew forgets the cask of an app removed (or opened from
@@ -223,7 +224,9 @@
           brewCleanup = false;
         }
       }
-      nextExternalApp(result.appRemoved);
+      // After a failure the view stays, with what is left and "View Error": the next app, the
+      // start view or, in one-shot mode, quitting would hide that something was not removed.
+      if (!result.error) nextExternalApp(result.appRemoved);
     } catch (error) {
       console.error(error);
       trashError = { noFullDiskAccess: false };
@@ -642,6 +645,9 @@
     gap: 10px;
     padding: 8px 14px;
     z-index: 30;
+    /* Placed at left: 50%, the bar is laid out in the half that remains: without this its
+       texts wrap long before it reaches the edges of the page. */
+    white-space: nowrap;
   }
   .actions button {
     display: flex;

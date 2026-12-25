@@ -24,13 +24,15 @@ export function availablePages(): Page[] {
   return PAGES.filter((p) => !hidden.has(p.id));
 }
 
-function startupPage(): number {
+/** The page of Settings > Interface > startup view. This module is evaluated before the
+ * settings are read, so main.ts calls it once they are, before the window is drawn. */
+export function showStartupPage(): void {
   const stored = getPref("settings.interface.startupView");
-  return availablePages().some((p) => p.id === stored) ? stored : 0;
+  appState.currentPage = availablePages().some((p) => p.id === stored) ? stored : 0;
 }
 
 export const appState = $state({
-  currentPage: startupPage(),
+  currentPage: 0 as number,
   /** The apps of the folders of Settings > Folders (`sortedApps`). */
   apps: [] as AppRow[],
   /** The apps of macOS, loaded only while protected apps are shown. */

@@ -28,17 +28,36 @@ pub fn is_uuid_formatted(name: &str) -> bool {
 pub struct Condition {
     pub bundle_id: String,
     pub include: Vec<String>,
+    /// Texts made of several parts ("com.apple.dt.xcode"): looked for in the whole name.
     pub exclude: Vec<String>,
+    /// Single words ("logic"): looked for in each part of a name. In the whole name, "logic"
+    /// was found in "com.logi.cp-dev-mgr", a file of Logi Options+ itself.
+    pub exclude_words: Vec<String>,
     pub include_force: Vec<String>,
     pub exclude_force: Vec<String>,
 }
 
+fn is_single_word(text: &str) -> bool {
+    !text.is_empty() && text.chars().all(char::is_alphanumeric)
+}
+
 impl Condition {
+    /// Whether the rule leaves out an item: `item_name` in `match_format`, `own_name` as written.
+    pub fn excludes(&self, item_name: &str, own_name: &str) -> bool {
+        self.exclude.iter().any(|w| item_name.contains(w.as_str()))
+            || (!self.exclude_words.is_empty()
+                && own_name
+                    .split(|c: char| !c.is_alphanumeric())
+                    .map(|part| part.to_lowercase())
+                    .any(|part| self.exclude_words.iter().any(|w| part.contains(w.as_str()))))
+    }
+
     fn new(bundle_id: &str, include: &[&str], exclude: &[&str], include_force: Vec<String>) -> Self {
         Condition {
             bundle_id: match_format(bundle_id),
             include: include.iter().map(|s| match_format(s)).collect(),
-            exclude: exclude.iter().map(|s| match_format(s)).collect(),
+            exclude: exclude.iter().filter(|s| !is_single_word(s)).map(|s| match_format(s)).collect(),
+            exclude_words: exclude.iter().filter(|s| is_single_word(s)).map(|s| match_format(s)).collect(),
             include_force,
             exclude_force: Vec::new(),
         }
@@ -266,6 +285,22 @@ mod tests {
         assert_eq!(vscode.include_force, ["/Users/me/Library/Application Support/Code/"]);
         let bluestacks = list.iter().find(|c| c.bundle_id == "comnowggbluestacks").unwrap();
         assert_eq!(bluestacks.include, ["bstboostinterprocess"]);
+    }
+
+    #[test]
+    fn single_words_are_left_out_part_by_part() {
+        let list = conditions("/Users/me");
+        let logi = list.iter().find(|c| c.bundle_id == "comlogioptionsplus").unwrap();
+        assert_eq!(logi.exclude_words, ["login", "logic"]);
+        assert!(logi.excludes("comappleloginwindow", "com.apple.loginwindow"));
+        assert!(logi.excludes("logicpro", "Logic Pro"));
+        assert!(!logi.excludes("comlogicpdevmgr", "com.logi.cp-dev-mgr"));
+        let xcodes = list.iter().find(|c| c.bundle_id == "comrobotsandpencilsxcodesapp").unwrap();
+        assert_eq!(xcodes.exclude.len(), 3);
+        assert!(xcodes.excludes("comappledtxcodebuild", "com.apple.dt.xcodebuild"));
+        let code = list.iter().find(|c| c.bundle_id == "commicrosoftvscode").unwrap();
+        assert!(code.excludes("codeinsiders", "Code - Insiders"));
+        assert!(code.excludes("commicrosoftvscodeinsiders", "com.microsoft.VSCodeInsiders"));
     }
 
     #[test]

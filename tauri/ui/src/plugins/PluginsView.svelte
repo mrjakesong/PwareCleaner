@@ -390,6 +390,9 @@
     gap: 10px;
     padding: 8px 14px;
     z-index: 30;
+    /* Placed at left: 50%, the bar is laid out in the half that remains: without this its
+       texts wrap long before it reaches the edges of the page. */
+    white-space: nowrap;
   }
   .actions button {
     padding: 2px 4px;

@@ -10,6 +10,7 @@ import { installMenu } from "./appMenu";
 import { startConsole } from "./lib/console.svelte";
 import { startUpdater } from "./updater/updaterState.svelte";
 import { followSelfUpdate } from "./selfupdate/selfUpdate.svelte";
+import { showStartupPage } from "./state.svelte";
 
 await Promise.all([loadLanguage(), loadPrefs()]);
 followPrefs().catch((error: unknown) => console.error(error));
@@ -22,6 +23,7 @@ if (location.hash === "#settings") {
 } else if (location.hash === "#console") {
   mount(DebugConsoleApp, { target: document.getElementById("app")! });
 } else {
+  showStartupPage();
   mount(App, { target: document.getElementById("app")! });
   startLinks().catch((error: unknown) => console.error(error));
   installMenu().catch((error: unknown) => console.error(error));

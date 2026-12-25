@@ -1,4 +1,4 @@
-//! PwareCleaner, Rust + Tauri rewrite. The window (Svelte, `ui/`) calls the commands
+//! PwareCleaner (Rust + Tauri). The window (Svelte, `ui/`) calls the commands
 //! registered below; `--test <action>` and the command line run without it.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]

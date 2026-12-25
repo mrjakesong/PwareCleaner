@@ -2,7 +2,7 @@
   "name": "pwarecleaner-tauri",
   "private": true,
   "version": "1.0.0",
-  "description": "Rust + Tauri rewrite of PwareCleaner",
+  "description": "PwareCleaner: the window (Svelte) of the Rust + Tauri app",
   "license": "SEE LICENSE IN ../LICENSE.md",
   "scripts": {
     "tauri": "tauri",

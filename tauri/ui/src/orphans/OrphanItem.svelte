@@ -8,6 +8,7 @@
   import { api, folderIconURL, iconURL, type AppRow, type OrphanRow } from "../lib/api";
   import { language, t } from "../lib/i18n.svelte";
   import { popupAt, type MenuEntry } from "../lib/menu";
+  import { warnings } from "../files/warnings";
   import { daysSince, isSafeOrphan } from "./orphanList";
 
   let {
@@ -38,20 +39,6 @@
     container: { icon: "shippingbox.fill", help: "Container" },
     script: { icon: "applescript.fill", help: "Application Script" },
     plist: { icon: "doc.badge.gearshape.fill", help: "Plist File" },
-  } as const;
-  const warnings = {
-    personal: {
-      label: "Personal folder: not selected automatically, check before deleting",
-      help: "This item is in a personal folder (Documents, Desktop, home…). It may contain your own files, so it is not selected automatically. Check its contents before selecting it.",
-    },
-    loose: {
-      label: "Found by Spotlight in another app's files: not selected automatically",
-      help: "Only Spotlight found this item, because its content or details mention the app. It lies among the files of another app, so it is not selected automatically. Check before selecting it.",
-    },
-    shared: {
-      label: "Shared app data: not selected automatically",
-      help: "This is a Group Container: data shared by apps of the same developer. No installed app claims it, but it is not selected automatically. Check before selecting it.",
-    },
   } as const;
 
   /** `SafeOrphanBadge.helpText`. */
