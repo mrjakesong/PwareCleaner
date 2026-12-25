@@ -49,7 +49,18 @@
     if (query === "") return all;
     return all.filter((l) => l.displayName.toLocaleLowerCase(language()).includes(query) || l.code.toLowerCase().includes(query));
   });
-  const allSelected = $derived(all.length > 0 && selected.size === all.length);
+  const allSelected = $derived(visible.length > 0 && visible.every((l) => selected.has(l.code)));
+  const noneSelected = $derived(!visible.some((l) => selected.has(l.code)));
+
+  /** Select All and Deselect All: the languages the filter shows; those it hides keep their box. */
+  function tickShown(on: boolean) {
+    const next = new Set(selected);
+    for (const { code } of visible) {
+      if (on) next.add(code);
+      else next.delete(code);
+    }
+    selected = next;
+  }
 
   function toggle(code: string) {
     const next = new Set(selected);
@@ -141,8 +152,8 @@
   {#snippet selectionControls()}
     {#if languages !== null && all.length > 0}
       <div class="controls">
-        <button class="link" disabled={allSelected} onclick={() => (selected = new Set(all.map((l) => l.code)))}>{t("Select All")}</button>
-        <button class="link" disabled={selected.size === 0} onclick={() => (selected = new Set())}>{t("Deselect All")}</button>
+        <button class="link" disabled={allSelected || visible.length === 0} onclick={() => tickShown(true)}>{t("Select All")}</button>
+        <button class="link" disabled={noneSelected} onclick={() => tickShown(false)}>{t("Deselect All")}</button>
       </div>
     {/if}
   {/snippet}

@@ -122,7 +122,8 @@
       primary: {
         title: row.isIosApp || nonPrimaryRegion ? t("Update in App Store") : t("Update"),
         color: "white",
-        disabled: row.status.kind !== "idle",
+        // After a failure, the update can be tried again (it needed a new scan).
+        disabled: row.status.kind !== "idle" && row.status.kind !== "failed",
         run: update,
       },
       secondary,

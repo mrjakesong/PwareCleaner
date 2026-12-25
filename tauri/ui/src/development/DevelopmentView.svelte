@@ -12,6 +12,7 @@
   import { language, t } from "../lib/i18n.svelte";
   import { popupBelow } from "../lib/menu";
   import { pref } from "../lib/prefs.svelte";
+  import { confirmedRemoval, showRemovalFailure } from "../lib/removal";
   import { appState } from "../state.svelte";
   import { updateUndoItems } from "../appMenu";
   import { relativeTime } from "../files/fileList";
@@ -48,7 +49,7 @@
       .filter((e) => chosen !== "All" || e.paths.length > 0);
   });
   const shownPaths = $derived(shown.flatMap((e) => e.paths.map((p) => p.path)));
-  const allSelected = $derived(selected.size === shownPaths.length);
+  const allSelected = $derived(shownPaths.length > 0 && shownPaths.every((p) => selected.has(p)));
 
   $effect(() => {
     const wanted = [...new Set(sizes.values())].filter((s) => !sizeTexts.has(s));
@@ -153,17 +154,25 @@
       "Developer",
       contents ? `Starting deletion of contents from ${paths.length} folder(s)...` : `Starting deletion of ${paths.length} development folder(s)...`,
     );
+    let failed = false;
     try {
       const result = await api.removeDevPaths(paths, contents);
       void updateUndoItems();
-      if (result.error) console.error(result.error);
-      else consoleLine("Developer", contents ? "✓ Completed deletion of contents" : `✓ Completed deletion of ${paths.length} folder(s)`);
+      failed = result.error !== null;
+      if (!failed) consoleLine("Developer", contents ? "✓ Completed deletion of contents" : `✓ Completed deletion of ${paths.length} folder(s)`);
     } catch (error) {
       console.error(error);
+      failed = true;
     } finally {
       busy = false;
       await refresh();
     }
+    if (failed) await showRemovalFailure(paths.map((p) => p.split("/").pop() ?? p));
+  }
+
+  /** Delete Folder or Delete Contents of a row. */
+  async function removeOne(path: string, contents: boolean) {
+    if (await confirmedRemoval()) await remove([path], contents);
   }
 
   async function deleteSelected(contents: boolean) {
@@ -235,7 +244,7 @@
                     sizeText={sizeTexts.get(sizes.get(item.path) ?? -1) ?? ""}
                     {busy}
                     ontoggle={() => toggle(item.path)}
-                    ondelete={(contents) => void remove([item.path], contents)}
+                    ondelete={(contents) => void removeOne(item.path, contents)}
                   />
                 {/each}
               </div>
@@ -252,7 +261,7 @@
               sizeText={sizeTexts.get(sizes.get(item.path) ?? -1) ?? ""}
               {busy}
               ontoggle={() => toggle(item.path)}
-              ondelete={(contents) => void remove([item.path], contents)}
+              ondelete={(contents) => void removeOne(item.path, contents)}
             />
           {/each}
         </div>

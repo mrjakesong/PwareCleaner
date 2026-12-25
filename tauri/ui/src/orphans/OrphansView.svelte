@@ -12,6 +12,7 @@
   import { language, t } from "../lib/i18n.svelte";
   import { popupBelow } from "../lib/menu";
   import { getPref, pref } from "../lib/prefs.svelte";
+  import { confirmedRemoval } from "../lib/removal";
   import { appState, loadApps } from "../state.svelte";
   import { updateUndoItems } from "../appMenu";
   import FileCategoryView from "../files/FileCategoryView.svelte";
@@ -211,11 +212,7 @@
 
   /** `handleUninstallAction`. Only the items that left their place leave the list. */
   async function deleteSelected() {
-    if (removing) return;
-    if (getPref("settings.general.confirmAlert")) {
-      const choice = await api.showAlert("warning", t("Warning"), t("Are you sure you want to remove these files?"), [t("Okay"), t("Cancel")]);
-      if (choice !== 0) return;
-    }
+    if (removing || !(await confirmedRemoval())) return;
     removing = true;
     const count = selected.size;
     consoleLine("Orphans", `Starting deletion of ${count} orphaned file(s)...`);

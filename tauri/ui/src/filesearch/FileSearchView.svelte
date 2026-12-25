@@ -11,6 +11,7 @@
   import { language, t } from "../lib/i18n.svelte";
   import { popupBelow, type MenuEntry } from "../lib/menu";
   import { pref } from "../lib/prefs.svelte";
+  import { confirmedRemoval, isInside } from "../lib/removal";
   import { appState, loadVolumes } from "../state.svelte";
   import { updateUndoItems } from "../appMenu";
   import FilterChip from "./FilterChip.svelte";
@@ -77,12 +78,11 @@
     void version;
     return sortedRows(all, sortColumn, ascending, quickFilter, language());
   });
-  const selectedRow = $derived.by(() => {
-    void version;
-    if (selected.size !== 1) return null;
-    const [path] = selected;
-    return all.find((r) => r.path === path) ?? null;
-  });
+  /** The items ticked among those shown: the buttons act on them alone. The Swift page ticked
+   * and deleted the items its quick filter hid too. */
+  const ticked = $derived(selected.size === 0 ? [] : rows.filter((r) => selected.has(r.path)));
+  const allTicked = $derived(rows.length > 0 && ticked.length === rows.length);
+  const selectedRow = $derived(ticked.length === 1 ? ticked[0]! : null);
   const searchTypeOption = $derived(SEARCH_TYPES.find((s) => s.id === searchType) ?? SEARCH_TYPES[0]!);
 
   function redraw(now = false) {
@@ -279,9 +279,11 @@
     if (name === null) return;
     try {
       const updated = await api.renameSearchItem<SearchRow>(row.path, name);
-      const index = all.findIndex((r) => r.path === row.path);
-      if (index !== -1) all[index] = updated;
-      if (selected.has(row.path)) selected = new Set([...selected].map((p) => (p === row.path ? updated.path : p)));
+      // What a renamed folder holds follows it.
+      const moved = new Set([row.path]);
+      const renamedPath = (path: string) => (isInside(path, moved) ? updated.path + path.slice(row.path.length) : path);
+      all = all.map((r) => (r.path === row.path ? updated : row.isDirectory ? { ...r, path: renamedPath(r.path) } : r));
+      selected = new Set([...selected].map(renamedPath));
       redraw(true);
     } catch (error) {
       await api.showAlert("critical", t("Rename Failed"), t("Failed to rename '%@' to '%@'. Error: %@", row.name, name, String(error)), [t("Okay")]);
@@ -289,16 +291,16 @@
   }
 
   async function remove(list: SearchRow[], failure: string, single: boolean) {
-    if (list.length === 0) return;
+    if (list.length === 0 || !(await confirmedRemoval())) return;
     const one = list.length === 1 && single;
     consoleLine("File Search", one ? `Starting deletion of ${list[0]!.name}...` : `Starting deletion of ${list.length} selected file(s)...`);
     const result = await api.removeSearchItems(list.map((r) => r.path));
     void updateUndoItems();
     const gone = new Set(result.gone);
-    removedRows.push(...list.filter((r) => gone.has(r.path)));
-    // Only the items that left their place leave the list.
-    all = all.filter((r) => !gone.has(r.path));
-    selected = new Set([...selected].filter((p) => !gone.has(p)));
+    // Only the items that left their place leave the list, with those a removed folder held.
+    removedRows.push(...all.filter((r) => isInside(r.path, gone)));
+    all = all.filter((r) => !isInside(r.path, gone));
+    selected = new Set([...selected].filter((p) => !isInside(p, gone)));
     redraw(true);
     if (result.error || gone.size < list.length) await api.showAlert("critical", t("Deletion Failed"), failure, [t("Okay")]);
     else consoleLine("File Search", one ? `✓ Completed deletion of ${list[0]!.name}` : `✓ Completed deletion of ${list.length} file(s)`);
@@ -309,12 +311,11 @@
   }
 
   function deleteSelected() {
-    const list = all.filter((r) => selected.has(r.path));
-    void remove(list, t("Failed to delete some selected files. They may require additional permissions or may not exist."), false);
+    void remove(ticked, t("Failed to delete some selected files. They may require additional permissions or may not exist."), false);
   }
 
   function toggleAll() {
-    selected = selected.size === all.length && all.length > 0 ? new Set() : new Set(all.map((r) => r.path));
+    selected = allTicked ? new Set() : new Set(rows.map((r) => r.path));
   }
 
   const unlisten: UnlistenFn[] = [];
@@ -422,17 +423,17 @@
     <div class="stats">
       <span class="count monospaced-digits">{t("%lld results", count)}</span>
       <span class="spacer"></span>
-      <button disabled={selected.size !== 1} onclick={() => selectedRow && void api.openPath(selectedRow.path)}>
+      <button disabled={selectedRow === null} onclick={() => selectedRow && void api.openPath(selectedRow.path)}>
         <Symbol name="arrow.up.forward.app" size={11} />
         {t("Open")}
       </button>
-      <button disabled={selected.size !== 1} onclick={() => selectedRow && (editingPath = selectedRow.path)}>
+      <button disabled={selectedRow === null} onclick={() => selectedRow && (editingPath = selectedRow.path)}>
         <Symbol name="pencil" size={11} />
         {t("Rename")}
       </button>
-      <button class="delete" disabled={selected.size === 0} onclick={deleteSelected}>
+      <button class="delete" disabled={ticked.length === 0} onclick={deleteSelected}>
         <Symbol name="trash" size={11} />
-        {selected.size > 1 ? t("Bulk Delete") : t("Delete")}
+        {ticked.length > 1 ? t("Delete %lld Selected", ticked.length) : t("Delete")}
       </button>
       <span class="spacer"></span>
       <span class="elapsed monospaced-digits">
@@ -474,7 +475,7 @@
   {#if count > 0 || searching}
     <div class="status">
       <button class="select-all" onclick={toggleAll}>
-        {selected.size === count && count > 0 ? t("Deselect All") : t("Select All")}
+        {allTicked ? t("Deselect All") : t("Select All")}
       </button>
       {#if selectedRow}
         <span class="divider"></span>

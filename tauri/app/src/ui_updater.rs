@@ -869,7 +869,8 @@ fn update_one(app: &tauri::AppHandle, row: Row) {
 /// Whether "Update All" may update the app in place (see the module's note).
 fn updatable_in_place(row: &Row, region: &str) -> bool {
     let update = &row.update;
-    if !update.source.is_updatable() || row.status != Status::Idle {
+    // An update that failed is tried again; one that runs is left alone.
+    if !update.source.is_updatable() || !matches!(row.status, Status::Idle | Status::Failed(_)) {
         return false;
     }
     if update.app.is_app_store && update.source != Source::AppStore {

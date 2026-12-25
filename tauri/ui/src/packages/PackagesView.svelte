@@ -10,6 +10,7 @@
   import { language, t } from "../lib/i18n.svelte";
   import { popupBelow } from "../lib/menu";
   import { pref } from "../lib/prefs.svelte";
+  import { confirmedRemoval } from "../lib/removal";
   import { appState } from "../state.svelte";
   import { updateUndoItems } from "../appMenu";
   import { relativeTime } from "../files/fileList";
@@ -216,6 +217,7 @@
 
   /** Remove (one file) or Remove All of a row. */
   async function removeFiles(pkg: Package, chosen: string[], all: boolean) {
+    if (!(await confirmedRemoval())) return;
     setBusy(pkg.id, true);
     try {
       const result = await api.removePackageFiles(pkg.id, chosen, false);

@@ -51,7 +51,9 @@
     }),
   );
   const sortOption = $derived(SORTS.find((s) => s.id === sort) ?? SORTS[0]);
-  const allSelected = $derived(selected.size === visible.length);
+  /** The apps ticked among those shown: Exclude and Start Lipo act on them alone. */
+  const ticked = $derived(visible.filter((a) => selected.has(a.path)));
+  const allSelected = $derived(visible.length > 0 && ticked.length === visible.length);
   const approximate = $derived([...estimates.values()].reduce((sum, e) => sum + e.savings, 0));
 
   $effect(() => {
@@ -133,7 +135,7 @@
   }
 
   function excludeSelected() {
-    setExcluded(new Set([...excluded, ...selected]));
+    setExcluded(new Set([...excluded, ...ticked.map((a) => a.path)]));
     selected = new Set();
   }
 
@@ -145,8 +147,20 @@
   }
 
   async function startLipo() {
-    const apps = visible.filter((a) => selected.has(a.path));
+    const apps = ticked;
     if (apps.length === 0) return;
+    // Thinning cannot be undone: asked first with Confirmation alerts on, as for one app.
+    if (getPref("settings.general.confirmAlert")) {
+      const arm = await api.machineIsArm().catch(() => true);
+      const names = apps.map((a) => a.name).join(", ");
+      const answer = await api.showAlert(
+        "informational",
+        t("App Lipo"),
+        t("PwareCleaner will strip the %@ architecture from %@'s executable file to save space. Would you like to proceed?", arm ? "intel" : "arm64", names),
+        [t("Okay"), t("Cancel")],
+      );
+      if (answer !== 0) return;
+    }
     consoleLine("Lipo", `Starting lipo operation on ${apps.length} app(s)...`);
     processing = true;
     try {
@@ -155,18 +169,21 @@
         prune.value,
       );
       void updateUndoItems();
-      for (const failure of done.failures) console.error(failure);
       const saved = Math.max(0, done.pre - done.post);
       totalSaved += saved;
       const share = done.pre > 0 ? Math.floor((saved / done.pre) * 100) : 0;
       const [savedText, preText, postText] = await api.formatSizes([saved, done.pre, done.post]);
       consoleLine("Lipo", `✓ Completed lipo operation - saved ${savedText ?? ""}`);
-      await api.showAlert(
-        "informational",
-        t("Space Savings: %d%%\nTotal Space Saved: %@", share, savedText ?? ""),
-        t("The total space savings between all the lipo'd apps\nSize Before: %@\nSize After: %@", preText ?? "", postText ?? ""),
-        [t("Okay")],
-      );
+      if (done.failures.length > 0) await api.showAlert("critical", t("Action Failed"), done.failures.join("\n"), [t("Okay")]);
+      // No savings to tell when no app could be thinned.
+      if (done.pre > 0 || done.failures.length === 0) {
+        await api.showAlert(
+          "informational",
+          t("Space Savings: %d%%\nTotal Space Saved: %@", share, savedText ?? ""),
+          t("The total space savings between all the lipo'd apps\nSize Before: %@\nSize After: %@", preText ?? "", postText ?? ""),
+          [t("Okay")],
+        );
+      }
       // The sizes in the app list and the estimates of the apps thinned are read again.
       selected = new Set();
       await loadApps();
@@ -232,7 +249,7 @@
     </div>
   {/if}
 
-  {#if selected.size > 0}
+  {#if ticked.length > 0}
     <div class="actions control-capsule">
       <button class="accent" onclick={() => (selected = allSelected ? new Set() : new Set(visible.map((a) => a.path)))}>
         {allSelected ? t("Deselect All") : t("Select All")}
@@ -240,7 +257,7 @@
       <span class="separator"></span>
       <button class="accent" disabled={processing} onclick={excludeSelected}>
         <Symbol name="minus.circle" size={12} />
-        {t("Exclude %lld Selected", selected.size)}
+        {t("Exclude %lld Selected", ticked.length)}
       </button>
       <span class="separator"></span>
       <button class="accent" disabled={processing} onclick={() => void startLipo()}>

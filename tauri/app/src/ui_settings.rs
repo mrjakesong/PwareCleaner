@@ -100,49 +100,66 @@ pub fn open_extension_settings() {
         .status();
 }
 
-/// The command line link on or off (`manageSymlink`): made by the helper, else behind the
-/// administrator password; taken away to the Trash.
+/// The command line link goes to the Trash.
+fn trash_cli_link(app: &tauri::AppHandle) -> Result<(), String> {
+    let settings = crate::searches::Settings::load(&crate::searches::home());
+    let done = crate::removal::remove(&[pware_helper::protocol::CLI_LINK.to_string()], Some("CLI-Symlink"), &settings.app_folders, false);
+    crate::ui_history::removed(app, &done);
+    done.error.map_or(Ok(()), Err)
+}
+
+/// The link made by the helper, else behind the administrator password.
+fn make_cli_link(app: &tauri::AppHandle) -> Result<(), String> {
+    use pware_helper::protocol::{CLI_LINK, INSTALL_CLI_LINK, OP};
+    if let Ok(found) = std::fs::symlink_metadata(CLI_LINK) {
+        if !found.file_type().is_symlink() {
+            return Err(format!("{CLI_LINK} already exists and is not a link: it is left as it is."));
+        }
+        // The link of a copy of the app that was moved or deleted is replaced: it was left
+        // there, so the switch went back to off each time and the link could not be made.
+        pware_helper::log(&format!("The link at {CLI_LINK} leads elsewhere: replaced."));
+        trash_cli_link(app)?;
+    }
+    let target = std::env::current_exe().map_err(|e| e.to_string())?.to_string_lossy().into_owned();
+    if services::services_status().helper_enabled() {
+        let made = services::mac::helper_request(|r| {
+            r.set_string(OP, INSTALL_CLI_LINK);
+            r.set_string("target", &target);
+        });
+        match made {
+            Ok(_) => return Ok(()),
+            Err(error) => pware_helper::log(&format!("Symlink creation via helper failed: {error}")),
+        }
+    }
+    use crate::removal::shq;
+    let command = format!("/bin/mkdir -p /usr/local/bin && /bin/ln -s {} {}", shq(&target), shq(CLI_LINK));
+    crate::removal::run_with_admin_prompt(&command).map(|_| ())
+}
+
+/// Cancel in the password dialog of macOS (`userCanceledErr`): an answer, not a failure.
+fn cancelled(error: &str) -> bool {
+    error.contains("(-128)")
+}
+
+/// The command line link on or off (`manageSymlink`); taken away to the Trash. Answers whether
+/// it leads to this app; the window shows an error (it was only written to the log).
 #[tauri::command]
 pub async fn set_cli_link(app: tauri::AppHandle, install: bool) -> Result<bool, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        use pware_helper::protocol::{CLI_LINK, INSTALL_CLI_LINK, OP};
-        let exists = std::fs::symlink_metadata(CLI_LINK).is_ok();
-        if !install {
-            if exists {
-                let settings = crate::searches::Settings::load(&crate::searches::home());
-                let done = crate::removal::remove(&[CLI_LINK.to_string()], Some("CLI-Symlink"), &settings.app_folders, false);
-                crate::ui_history::removed(&app, &done);
-                if let Some(error) = done.error {
-                    return Err(error);
-                }
+        let done = if install {
+            if cli_link_to_this_app() { Ok(()) } else { make_cli_link(&app) }
+        } else if std::fs::symlink_metadata(pware_helper::protocol::CLI_LINK).is_ok() {
+            trash_cli_link(&app)
+        } else {
+            Ok(())
+        };
+        match done {
+            Err(error) if !cancelled(&error) => {
+                pware_helper::log(&format!("Command line link: {error}"));
+                Err(error)
             }
-            return Ok(cli_link_to_this_app());
+            _ => Ok(cli_link_to_this_app()),
         }
-        if exists {
-            pware_helper::log(&format!("Symlink already exists at {CLI_LINK}. No action needed."));
-            return Ok(cli_link_to_this_app());
-        }
-        let target = std::env::current_exe().map_err(|e| e.to_string())?.to_string_lossy().into_owned();
-        let mut made = Err("the helper is not enabled".to_string());
-        if services::services_status().helper_enabled() {
-            made = services::mac::helper_request(|r| {
-                r.set_string(OP, INSTALL_CLI_LINK);
-                r.set_string("target", &target);
-            })
-            .map(|_| ());
-            if let Err(error) = &made {
-                pware_helper::log(&format!("Symlink creation via helper failed: {error}"));
-            }
-        }
-        if made.is_err() {
-            use crate::removal::shq;
-            let command = format!("/bin/mkdir -p /usr/local/bin && /bin/ln -s {} {}", shq(&target), shq(CLI_LINK));
-            made = crate::removal::run_with_admin_prompt(&command).map(|_| ());
-        }
-        if let Err(error) = &made {
-            pware_helper::log(&format!("Symlink creation failed: {error}"));
-        }
-        Ok(cli_link_to_this_app())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -311,5 +328,16 @@ pub fn about_info(app: tauri::AppHandle) -> AboutInfo {
         build: value("CFBundleVersion").unwrap_or_else(|| version.clone()),
         version: value("CFBundleShortVersionString").unwrap_or(version),
         bundle_path: bundle.bundlePath().to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cancelled_password_is_not_a_failure() {
+        assert!(cancelled("0:98: execution error: User canceled. (-128)"));
+        assert!(!cancelled("0:98: execution error: ln: /usr/local/bin/pwarecleaner: File exists (1)"));
     }
 }

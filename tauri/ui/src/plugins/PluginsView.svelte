@@ -10,6 +10,7 @@
   import { language, t } from "../lib/i18n.svelte";
   import { popupBelow } from "../lib/menu";
   import { pref } from "../lib/prefs.svelte";
+  import { confirmedRemoval } from "../lib/removal";
   import { appState } from "../state.svelte";
   import { updateUndoItems } from "../appMenu";
   import { relativeTime } from "../files/fileList";
@@ -25,6 +26,8 @@
   let search = $state("");
   let sort = $state<SortId>("name");
   let selected = $state(new Set<string>());
+  /** The related files ticked in the row of each plug-in, by its path. */
+  let related = $state.raw(new Map<string, string[]>());
   let collapsed = $state(new Set<string>());
   let sizes = $state(new Map<string, number>());
   let sizeTexts = $state(new Map<number, string>());
@@ -35,7 +38,9 @@
   const sortOption = $derived(SORTS.find((s) => s.id === sort) ?? SORTS[0]);
   const visible = $derived(filterPlugins(plugins, search, sort, sizes, language()));
   const groups = $derived(groupPlugins(visible));
-  const allSelected = $derived(selected.size === visible.length);
+  const allSelected = $derived(visible.length > 0 && visible.every((p) => selected.has(p.path)));
+  /** The related files that go with the plug-ins ticked. */
+  const selectedRelated = $derived([...new Set([...selected].flatMap((path) => related.get(path) ?? []))].filter((f) => !selected.has(f)));
 
   // The texts of the sizes known (ByteCountFormatter, on the Rust side).
   $effect(() => {
@@ -129,25 +134,38 @@
     selected = new Set([...selected].filter((p) => !out.has(p)));
   }
 
-  async function remove(list: Plugin[], failure: string, one: boolean) {
+  function setRelated(plugin: string, files: string[]) {
+    if (files.length === 0 && !related.has(plugin)) return;
+    const next = new Map(related);
+    if (files.length > 0) next.set(plugin, files);
+    else next.delete(plugin);
+    related = next;
+  }
+
+  async function remove(list: Plugin[], files: string[], failure: string, one: boolean) {
+    if (!(await confirmedRemoval())) return;
     consoleLine("Plugins", one ? `Starting deletion of ${list[0]!.name}...` : `Starting deletion of ${list.length} selected plugin(s)...`);
     const result = await api.removePluginFiles(
       list.map((p) => ({ path: p.path, category: p.category, name: p.name })),
-      [],
+      files,
     );
     void updateUndoItems();
     drop(result.gone);
     if (!result.error) consoleLine("Plugins", one ? `✓ Completed deletion of ${list[0]!.name}` : `✓ Completed deletion of ${list.length} plugin(s)`);
-    if (result.error) await api.showAlert("critical", t("Deletion Failed"), failure, [t("Okay")]);
+    if (result.error) {
+      // The rows left show their related files again only once searched.
+      if (files.length > 0) void refresh();
+      await api.showAlert("critical", t("Deletion Failed"), failure, [t("Okay")]);
+    }
   }
 
   function removeOne(plugin: Plugin) {
-    void remove([plugin], t("Failed to delete plugin '%@'. The plugin may require additional permissions or may not exist.", plugin.name), true);
+    void remove([plugin], [], t("Failed to delete plugin '%@'. The plugin may require additional permissions or may not exist.", plugin.name), true);
   }
 
   function deleteSelected() {
     const list = plugins.filter((p) => selected.has(p.path));
-    void remove(list, t("Failed to delete some selected plugins. They may require additional permissions or may not exist."), false);
+    void remove(list, selectedRelated, t("Failed to delete some selected plugins. They may require additional permissions or may not exist."), false);
   }
 </script>
 
@@ -212,6 +230,7 @@
                   sizeText={sizeText(sizes.get(plugin.path))}
                   formatSize={(size) => sizeText(size)}
                   ontoggle={() => toggle(plugin.path)}
+                  onrelated={(files) => setRelated(plugin.path, files)}
                   onremove={() => removeOne(plugin)}
                   onremoved={() => {
                     void updateUndoItems();
@@ -233,7 +252,7 @@
         {allSelected ? t("Deselect All") : t("Select All")}
       </button>
       <span class="separator"></span>
-      <button class="accent" onclick={deleteSelected}>{t("Delete %lld Selected", selected.size)}</button>
+      <button class="accent" onclick={deleteSelected}>{t("Delete %lld Selected", selected.size + selectedRelated.length)}</button>
     </div>
   {/if}
 </div>

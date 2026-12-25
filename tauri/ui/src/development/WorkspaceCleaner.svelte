@@ -6,6 +6,7 @@
   import MiddleText from "../lib/MiddleText.svelte";
   import { api, type Workspace } from "../lib/api";
   import { t } from "../lib/i18n.svelte";
+  import { confirmedRemoval, showRemovalFailure } from "../lib/removal";
   import { updateUndoItems } from "../appMenu";
 
   let { ide, scrollIndicators }: { ide: string; scrollIndicators: boolean } = $props();
@@ -42,6 +43,7 @@
   }
 
   async function remove(list: Workspace[]) {
+    if (!(await confirmedRemoval())) return;
     const result = await api.removeWorkspaces(
       ide,
       list.map((w) => w.path),
@@ -49,6 +51,7 @@
     void updateUndoItems();
     const gone = new Set(result.gone);
     workspaces = workspaces.filter((w) => !gone.has(w.path));
+    if (result.error) await showRemovalFailure(list.map((w) => w.name));
   }
 
   function cancel() {

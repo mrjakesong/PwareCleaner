@@ -78,9 +78,16 @@
     void api.protectedApps().then((list) => (protectedApps = list));
   });
 
+  /** The switch goes back to what the system says; the reason is shown. */
+  async function failed(error: unknown) {
+    await api.showAlert("warning", t("Error"), String(error), [t("Okay")]);
+  }
+
   async function toggleSentinel(enable: boolean) {
-    await api.setSentinel(enable).catch((e: unknown) => console.error("Error registering Sentinel:", e));
+    let failure: unknown = null;
+    await api.setSentinel(enable).catch((e: unknown) => (failure = e));
     system = await api.systemSettings();
+    if (failure !== null) await failed(failure);
   }
 
   async function toggleFinderExtension(enable: boolean) {
@@ -89,11 +96,13 @@
   }
 
   async function toggleCli(install: boolean) {
+    let failure: unknown = null;
     const linked = await api.setCliLink(install).catch((e: unknown) => {
-      console.error(e);
-      return system?.cliLink ?? false;
+      failure = e;
+      return !install;
     });
     if (system) system = { ...system, cliLink: linked };
+    if (failure !== null) await failed(failure);
   }
 
   async function addProtected() {

@@ -271,7 +271,7 @@ pub async fn rename_search_item(path: String, new_name: String) -> Result<Search
     .map_err(|e| e.to_string())?
 }
 
-/// Delete and Bulk Delete: the items go to one folder of the Trash ("File Search - <name>",
+/// Delete and "Delete N Selected": the items go to one folder of the Trash ("File Search - <name>",
 /// "File Search (N items)"), ready to be put back. Returns those that left their place.
 #[tauri::command]
 pub async fn remove_search_items(app: tauri::AppHandle, paths: Vec<String>) -> Result<crate::ui_files::Removed, String> {

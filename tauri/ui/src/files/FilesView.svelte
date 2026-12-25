@@ -9,6 +9,7 @@
   import { api, type AppRow, type FileRow, type FilesFound } from "../lib/api";
   import { language, t } from "../lib/i18n.svelte";
   import { getPref, pref } from "../lib/prefs.svelte";
+  import { confirmedRemoval } from "../lib/removal";
   import { appState, closeApp, forgetApp, rowForPath, showAppInFiles } from "../state.svelte";
   import { updateUndoItems } from "../appMenu";
   import FileCategoryView from "./FileCategoryView.svelte";
@@ -195,10 +196,7 @@
       cancel: t("Cancel"),
     });
     if (!allowed) return;
-    if (getPref("settings.general.confirmAlert")) {
-      const choice = await api.showAlert("warning", t("Warning"), t("Are you sure you want to remove these files?"), [t("Okay"), t("Cancel")]);
-      if (choice !== 0) return;
-    }
+    if (!(await confirmedRemoval())) return;
     removing = true;
     consoleLine("Apps", `Starting deletion for ${info.name}...`);
     try {
@@ -278,9 +276,9 @@
       if (answer !== 0) return;
       consoleLine("Lipo", `Starting lipo operation on 1 app(s)...`);
       const done = await api.lipoApps([{ path: info.path, bundleIdentifier: info.bundleIdentifier, name: info.name }], false);
-      for (const failure of done.failures) console.error(failure);
       void updateUndoItems();
       void load();
+      if (done.failures.length > 0) await api.showAlert("critical", t("Action Failed"), done.failures.join("\n"), [t("Okay")]);
     } else {
       const answer = await api.showAlert(
         "warning",
@@ -296,7 +294,7 @@
   async function pruned(result: { removed: number; kept: number; error: string | null }) {
     void updateUndoItems();
     if (result.error) {
-      console.error(`Translation prune error: ${result.error}`);
+      await api.showAlert("critical", t("Prune Failed"), t("Failed to prune translations: %@", result.error), [t("Okay")]);
       return;
     }
     await api.showAlert("informational", t("Translations Pruned"), `${t("%lld languages removed.", result.removed)} ${t("%lld languages kept.", result.kept)}`, [t("Okay")]);
