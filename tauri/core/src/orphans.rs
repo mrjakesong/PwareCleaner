@@ -156,7 +156,7 @@ impl OrphanFilter {
         self.conditions.iter().any(|condition| {
             let installed = self.apps.iter().any(|a| a.bundle_identifier.contains(condition.bundle_id.as_str()));
             installed
-                && (condition.include.iter().any(|word| normalized_path.contains(word.as_str()))
+                && (condition.words().any(|word| normalized_path.contains(word.as_str()))
                     || condition.include_force.iter().any(|p| normalized_path.contains(match_format(p).as_str())))
         })
     }

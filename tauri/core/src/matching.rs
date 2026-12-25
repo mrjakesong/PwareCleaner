@@ -21,13 +21,22 @@ pub fn is_uuid_formatted(name: &str) -> bool {
     name.len() == 32 && name.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// Files and folders of apps whose names do not say whose they are. `bundle_id`, `include`
+/// Files and folders of apps whose names do not say whose they are. `bundle_id`, the words
 /// and `exclude` are given in `match_format`; `include_force` and `exclude_force` are paths
 /// that only count when they exist.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Condition {
     pub bundle_id: String,
+    /// Words that only the app's files hold ("iphonesimulator"): an item that holds one is
+    /// selected.
     pub include: Vec<String>,
+    /// Words that name the app's own item only when they are its whole name: the folder
+    /// "Xcode" is Xcode's, "XcodeGen" another tool's.
+    pub named: Vec<String>,
+    /// Words that other programs use too ("simulator"): an item that holds one is listed, not
+    /// selected. They were words of `include`: "Euro Truck Simulator 2", the saved games of
+    /// that game, was selected with Xcode.
+    pub hints: Vec<String>,
     /// Texts made of several parts ("com.apple.dt.xcode"): looked for in the whole name.
     pub exclude: Vec<String>,
     /// Single words ("logic"): looked for in each part of a name. In the whole name, "logic"
@@ -59,25 +68,45 @@ impl Condition {
             exclude: exclude.iter().filter(|s| !is_single_word(s)).map(|s| match_format(s)).collect(),
             exclude_words: exclude.iter().filter(|s| is_single_word(s)).map(|s| match_format(s)).collect(),
             include_force,
-            exclude_force: Vec::new(),
+            ..Default::default()
         }
+    }
+
+    fn named(self, names: &[&str]) -> Self {
+        Condition { named: names.iter().map(|s| match_format(s)).collect(), ..self }
+    }
+
+    fn hints(self, words: &[&str]) -> Self {
+        Condition { hints: words.iter().map(|s| match_format(s)).collect(), ..self }
+    }
+
+    /// Every word of the rule, whatever it says of the items that hold it.
+    pub fn words(&self) -> impl Iterator<Item = &String> {
+        self.include.iter().chain(&self.named).chain(&self.hints)
     }
 }
 
 /// The conditions of Conditions.swift, for the home folder `home`. The forced paths are
 /// all given here: the caller keeps those that exist (`Condition::existing_force_paths`).
+///
+/// The Swift rules took every item holding a word. Only the names the app gives its files are
+/// left in `include`, compared to those Homebrew lists for each app
+/// (<https://formulae.brew.sh/api/cask/zoom.json> and the others, `zap` and `uninstall`); the
+/// words by themselves are in `hints`.
 pub fn conditions(home: &str) -> Vec<Condition> {
     let h = |p: &str| format!("{home}{p}");
     vec![
         Condition::new(
             "com.apple.dt.xcode",
-            &["com.apple.dt", "xcode", "simulator"],
+            &["com.apple.dt", "iphonesimulator", "watchsimulator", "coresimulator"],
             &[
                 "com.robotsandpencils.xcodesapp", "com.xcodesorg.xcodesapp", "com.oneminutegames.xcodecleaner",
                 "io.hyperapp.xcodecleaner", "available-xcodes", "xcodes", "cleaner for xcode",
             ],
             vec![h("/Library/Containers/com.apple.iphonesimulator.ShareExtension")],
-        ),
+        )
+        .named(&["xcode"])
+        .hints(&["xcode", "simulator"]),
         Condition::new(
             "com.robotsandpencils.xcodesapp",
             &[],
@@ -96,16 +125,36 @@ pub fn conditions(home: &str) -> Vec<Condition> {
             &["com.robotsandpencils.xcodesapp", "com.oneminutegames.xcodecleaner", "com.apple.dt.xcode", "xcodes.json"],
             vec![],
         ),
-        Condition::new("us.zoom.xos", &["zoom"], &[], vec![]),
-        Condition::new("com.brave.browser", &["brave"], &[], vec![]),
-        Condition::new("com.okta.mobile", &["okta"], &[], vec![]),
-        Condition::new("com.google.chrome", &["google", "chrome"], &["iterm", "chromefeaturestate", "monochrome"], vec![]),
+        Condition::new(
+            "us.zoom.xos",
+            &["us.zoom", "com.zoom", "zoom.us", "zoominstall", "zoomaudiodevice", "zoomchat", "zoomclient3rd", "zoomphone", "zoomupdater"],
+            &[],
+            vec![],
+        )
+        .hints(&["zoom"]),
+        Condition::new("com.brave.browser", &["com.brave", "brave-browser", "bravesoftware"], &[], vec![]).hints(&["brave"]),
+        Condition::new("com.okta.mobile", &["com.okta", "group.okta", "oktaverify", "oktada"], &[], vec![]).hints(&["okta"]),
+        Condition::new(
+            "com.google.chrome",
+            &["googlechrome", "google.keystone", "googlesoftwareupdate", "google.softwareupdate", "googleupdater"],
+            &["iterm", "chromefeaturestate", "monochrome"],
+            vec![],
+        )
+        .hints(&["google", "chrome"]),
         Condition::new("com.microsoft.edgemac", &[], &["vscode", "rdc", "appcenter", "office", "oneauth"], vec![]),
         Condition::new("com.microsoft.teams2", &[], &["office"], vec![]),
         Condition::new("org.mozilla.firefox", &["firefox"], &["thunderbird"], vec![]),
         Condition::new("org.mozilla.thunderbird", &[], &["firefox"], vec![]),
-        Condition::new("org.mozilla.firefox.nightly", &["mozilla", "firefox"], &["thunderbird"], vec![]),
-        Condition::new("com.logi.optionsplus", &["logi", "logipluginservice"], &["login", "logic"], vec![]),
+        // The Swift rule said "org.mozilla.firefox.nightly", which is no app's identifier.
+        Condition::new("org.mozilla.nightly", &["firefox"], &["thunderbird"], vec![]).hints(&["mozilla"]),
+        Condition::new(
+            "com.logi.optionsplus",
+            &["logioptions", "com.logi.cp-dev-mgr", "com.logi.lps", "logipluginservice", "logirightsight", "logiaipromptbuilder"],
+            &["login", "logic"],
+            vec![],
+        )
+        .named(&["logi"])
+        .hints(&["logi"]),
         Condition::new(
             "com.microsoft.VSCode",
             &["vscode"],
@@ -114,34 +163,39 @@ pub fn conditions(home: &str) -> Vec<Condition> {
         ),
         Condition::new(
             "com.microsoft.VSCodeInsiders",
-            &["vscodeinsiders", "insiders"],
+            &["vscodeinsiders", "code-insiders"],
             &[],
             vec![h("/Library/Application Support/Code - Insiders/")],
-        ),
+        )
+        .hints(&["insiders"]),
         Condition::new("com.facebook.archon.developerid", &["archon.loginhelper"], &[], vec![]),
         Condition::new("eu.exelban.stats", &[], &["video"], vec![]),
         Condition::new("me.mhaeuser.BatteryToolkit", &["memhaeuser"], &[], vec![]),
         Condition::new(
             "jetbrains",
-            &["jcef"],
+            &[],
             &[],
             vec![
                 h("/Library/Application Support/JetBrains/"),
                 h("/Library/Caches/JetBrains/"),
                 h("/Library/Logs/JetBrains/"),
             ],
-        ),
-        Condition::new(
-            "company.thebrowser.Browser",
-            &["firestore"],
-            &[],
-            vec![h("/Library/Application Support/Arc/"), h("/Library/Caches/Arc/")],
-        ),
-        Condition::new("com.1password.1password", &["waveboxapp", "sidekick"], &[], vec![]),
+        )
+        // The Chromium of Java, in any app made with it.
+        .hints(&["jcef"]),
+        // ~/Library/Application Support/firestore holds the data of every app that uses
+        // Firestore, a folder for each (firebase-ios-sdk, Firestore/core/src/local/leveldb_opener.cc).
+        Condition::new("company.thebrowser.Browser", &[], &[], vec![h("/Library/Application Support/Arc/"), h("/Library/Caches/Arc/")])
+            .hints(&["firestore"]),
+        // The folders of two browsers, where 1Password puts the file of its extension.
+        Condition::new("com.1password.1password", &[], &[], vec![]).hints(&["waveboxapp", "sidekick"]),
         Condition::new("com.now.gg.BlueStacks", &["bst_boost_interprocess"], &[], vec![]),
         Condition::new("com.electron.sdm", &["strongdm"], &[], vec![]),
-        Condition::new("com.github.githubclient", &["comgithubelectron"], &[], vec![]),
-        Condition::new("com.native-instruments.nativeaccess", &["comnative", "nativeinstruments"], &[], vec![]),
+        // The identifier of any Electron app not yet given its own (electron, BRANDING.json).
+        Condition::new("com.github.githubclient", &[], &[], vec![]).hints(&["com.github.electron"]),
+        // The instruments installed with Native Access stay in use without it.
+        Condition::new("com.native-instruments.nativeaccess", &["native-instruments.ntkdaemon"], &[], vec![])
+            .hints(&["comnative", "nativeinstruments"]),
     ]
 }
 
