@@ -3,6 +3,7 @@
      a title, the kind of filter, its value, Cancel and Add. -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { closesOnEscape } from "../lib/escape";
   import { api } from "../lib/api";
   import { t } from "../lib/i18n.svelte";
   import PopUpButton from "../settings/PopUpButton.svelte";
@@ -105,14 +106,13 @@
   }
 
   function keydown(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      oncancel();
-    } else if (event.key === "Enter" && !event.isComposing) {
+    if (event.key === "Enter" && !event.isComposing) {
       event.preventDefault();
       void add();
     }
   }
+
+  $effect(() => closesOnEscape(() => oncancel()));
 
   onMount(() => field?.focus());
 </script>

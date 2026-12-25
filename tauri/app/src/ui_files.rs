@@ -69,6 +69,9 @@ pub struct FileRow {
     pub warning: Option<&'static str>,
     /// Tied to the app by the user from the orphaned files ("Unlink File").
     pub associated: bool,
+    /// Only Spotlight found it, among files that are not the app's (`AppFiles::by_spotlight`):
+    /// listed apart, and left out of the size of the app's files.
+    pub by_spotlight: bool,
     /// In the Trash: cannot be ticked.
     pub in_trash: bool,
     /// The file whose icon is shown; None for a folder whose name ends in .app (`getSmartIcon`).
@@ -162,6 +165,7 @@ pub fn file_row(file: &str, size: i64, home: &str, loose: &LooseSpotlightMatches
         badge: file_details::folder_badge(file),
         warning,
         associated,
+        by_spotlight: false,
         in_trash: file.contains(".Trash"),
         icon_path: (!fake_bundle).then(|| file.to_string()),
     }
@@ -189,6 +193,7 @@ pub async fn app_files(app: tauri::AppHandle, path: String, sensitivity: Option<
         let loose = &app.state::<Loose>().0;
         loose.record(&found.loose, &found.confirmed);
         let associated: BTreeSet<&String> = settings.associations.values().flatten().collect();
+        let by_spotlight = found.by_spotlight();
         let container = info.wrapped.then(|| parent(parent(&info.path)).to_string());
         let sizes = sizes(&found.paths);
         step("sizes measured");
@@ -206,6 +211,8 @@ pub async fn app_files(app: tauri::AppHandle, path: String, sensitivity: Option<
                         row.warning = Some("guess");
                     }
                 }
+                // A file the user tied to the app is one of its files, however it was found.
+                row.by_spotlight = !row.associated && by_spotlight.contains(file.as_str());
                 if container.as_deref() == Some(file.as_str()) {
                     row.icon_path = Some(info.path.clone());
                 }

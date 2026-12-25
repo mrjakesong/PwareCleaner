@@ -4,6 +4,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Symbol from "../lib/Symbol.svelte";
+  import { closesOnEscape } from "../lib/escape";
   import { api, type BrewDetails } from "../lib/api";
   import { language, t } from "../lib/i18n.svelte";
   import { pref } from "../lib/prefs.svelte";
@@ -67,15 +68,8 @@
     if (/^https?:\/\//i.test(url)) void api.openPath(url);
   }
 
-  function keydown(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      onclose();
-    }
-  }
+  $effect(() => closesOnEscape(() => onclose()));
 </script>
-
-<svelte:window onkeydown={keydown} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (Escape closes it from the keyboard) -->
 <div class="backdrop" onclick={(event) => event.target === event.currentTarget && onclose()}>

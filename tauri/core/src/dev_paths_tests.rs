@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
 
@@ -30,7 +30,8 @@ fn wildcards_are_made_concrete() {
         ("/Users/n/.gem/ruby", Some(&["3.3.0", "3.4.0"][..])),
         ("/Users/n/.gem/ruby/3.3.0", Some(&["gems"][..])),
         ("/Users/n/.gem/ruby/3.4.0", Some(&[".DS_Store"][..])),
-        ("/Users/n/.cargo", Some(&["bin"][..])),
+        ("/Users/n/.cargo", Some(&["bin", "registry"][..])),
+        ("/Users/n/.cargo/registry", Some(&["cache"][..])),
     ];
     with_disk(&disk, |disk| {
         assert_eq!(
@@ -42,12 +43,38 @@ fn wildcards_are_made_concrete() {
         assert!(matches("~/.npm/", "/Users/n", disk).is_empty());
         // Empty folders (only .DS_Store) are not listed.
         let all = environments("/Users/n", disk);
-        assert_eq!(all["Android Studio"], s(&["/Users/n/Library/Caches/Google/AndroidStudio2025.1"]));
-        assert_eq!(all["Ruby Gems"], s(&["/Users/n/.gem/ruby/3.3.0"]));
-        assert_eq!(all["Cargo"], s(&["/Users/n/.cargo"]));
+        assert_eq!(all["Android Studio"], [("/Users/n/Library/Caches/Google/AndroidStudio2025.1".to_string(), Data)]);
+        assert_eq!(all["Ruby Gems"], [("/Users/n/.gem/ruby/3.3.0".to_string(), Data)]);
+        assert_eq!(all["Cargo"], [("/Users/n/.cargo".to_string(), Data), ("/Users/n/.cargo/registry".to_string(), Cache)]);
         assert!(all["Npm"].is_empty());
         assert_eq!(all.len(), LIBRARY.len());
     });
+}
+
+#[test]
+fn what_the_folders_hold() {
+    let all: Vec<(Kind, &str)> = LIBRARY.iter().flat_map(|(_, folders)| folders.iter().copied()).collect();
+    let kind = |path: &str| all.iter().find(|(_, p)| *p == path).map(|(k, _)| *k);
+    // A folder with settings, programs or data in it is never shown as a cache.
+    for (holder, folder) in &all {
+        let inside = format!("{}/", folder.trim_end_matches('/'));
+        for (held, path) in all.iter().filter(|(_, p)| p.len() > inside.len() && p.starts_with(&inside)) {
+            assert!(*holder == Data || *held != Data, "{folder} holds {path}");
+        }
+    }
+    // Each folder is listed once: its kind does not depend on the order of the list.
+    let once: BTreeSet<&str> = all.iter().map(|(_, p)| p.trim_end_matches('/')).collect();
+    assert_eq!(once.len(), all.len());
+    assert_eq!(kind("~/Library/Developer/Xcode/DerivedData/"), Some(Cache));
+    assert_eq!(kind("~/Library/Caches/org.swift.swiftpm/"), Some(Cache));
+    for kept in ["~/Library/Developer/Xcode/Archives/", "~/Library/Application Support/Code/User", "~/.cargo/", "/nix/store/", "~/.config/uv/"] {
+        assert_eq!(kind(kept), Some(Data), "{kept}");
+    }
+    // In ~/Library/Caches, yet not only caches: the Local History of the JetBrains IDEs, the
+    // virtual environments of Poetry, the localStorage of Deno.
+    for kept in ["~/Library/Caches/JetBrains/", "~/Library/Caches/Google/AndroidStudio*/", "~/Library/Caches/pypoetry/", "~/Library/Caches/deno"] {
+        assert_eq!(kind(kept), Some(Data), "{kept}");
+    }
 }
 
 #[test]

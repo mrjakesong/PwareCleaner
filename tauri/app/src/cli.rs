@@ -22,6 +22,23 @@ pub fn is_command_line(first: &str) -> bool {
     first.starts_with("--") || !(first.is_empty() || first.starts_with('-') || first.contains('/'))
 }
 
+/// Through its link (`/usr/local/bin/pwarecleaner`), macOS did not take the program for the
+/// app: the names of the apps were not in the user's language, so `list` and `uninstall-all`
+/// did not find the files the window finds ("Calculator", 263 files; "Calculatrice" in the
+/// window, 7). The program starts again from its own path, in the same process.
+pub fn leave_the_link() {
+    use std::os::unix::process::CommandExt;
+    let Some(program) = std::env::current_exe().ok().and_then(|exe| linked_program(&exe)) else { return };
+    // Only returns when it failed: the command then runs as before.
+    let error = std::process::Command::new(&program).args(std::env::args_os().skip(1)).exec();
+    pware_helper::log(&format!("Could not start again from {}: {error}", program.display()));
+}
+
+/// The program a link leads to; None for the program itself, so that it starts again once.
+fn linked_program(exe: &std::path::Path) -> Option<std::path::PathBuf> {
+    exe.is_symlink().then(|| std::fs::canonicalize(exe).ok()).flatten()
+}
+
 const USAGE: &str = "OVERVIEW: Command-line interface for the PwareCleaner app
 
 USAGE: pwarecleaner <subcommand>
@@ -41,8 +58,14 @@ pub fn run(args: &[String]) -> i32 {
     let flag = |name: &str| args.iter().skip(1).any(|a| a == name);
     let argument = || args.iter().skip(1).find(|a| !a.starts_with("--")).cloned();
     match args.first().map(String::as_str) {
-        Some("list") => with_path(argument(), list),
-        Some("list-orphaned") => list_orphaned(),
+        Some("list") => {
+            ends_with_its_reader();
+            with_path(argument(), list)
+        }
+        Some("list-orphaned") => {
+            ends_with_its_reader();
+            list_orphaned()
+        }
         Some("uninstall") => with_path(argument(), |p| uninstall(p, flag("--force"), false)),
         Some("uninstall-all") => with_path(argument(), |p| uninstall(p, flag("--force"), true)),
         Some("remove-orphaned") => remove_orphaned(flag("--yes")),
@@ -60,6 +83,13 @@ pub fn run(args: &[String]) -> i32 {
             64
         }
     }
+}
+
+/// `list … | head` ends quietly when `head` has read enough, as any command does: Rust ignores
+/// that signal, and the next line printed ended in a crash message. Only for the commands that
+/// remove nothing: the others are not cut short.
+fn ends_with_its_reader() {
+    unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
 }
 
 fn with_path(path: Option<String>, command: impl FnOnce(&str) -> i32) -> i32 {
@@ -332,6 +362,24 @@ fn helper(action: Option<&str>) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_link_leads_to_the_program_once() {
+        let folder = std::env::temp_dir().join(format!("pwarecleaner-tests-link-{}", std::process::id()));
+        let program = folder.join("PwareCleaner.app/Contents/MacOS/PwareCleaner");
+        std::fs::create_dir_all(program.parent().unwrap()).unwrap();
+        std::fs::write(&program, "").unwrap();
+        let link = folder.join("pwarecleaner");
+        std::os::unix::fs::symlink(&program, &link).unwrap();
+        let dangling = folder.join("gone");
+        std::os::unix::fs::symlink(folder.join("missing"), &dangling).unwrap();
+
+        let found = linked_program(&link).unwrap();
+        assert!(found.ends_with("PwareCleaner.app/Contents/MacOS/PwareCleaner"));
+        assert_eq!(linked_program(&found), None, "the program itself does not start again");
+        assert_eq!(linked_program(&dangling), None);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
 
     #[test]
     fn an_unknown_command_does_not_open_the_window() {

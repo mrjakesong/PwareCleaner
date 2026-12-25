@@ -3,86 +3,149 @@
 //! made concrete, the workspace storage of VS Code and Cursor whose project is gone, and the
 //! rules of the pip list.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+
+/// What a folder holds, as its row says it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    /// The tool makes or downloads its content again when it needs it.
+    Cache,
+    Logs,
+    /// Settings, programs, or data: some of its content would not come back by itself. So is a
+    /// folder that also holds caches, and a folder nothing says is only a cache.
+    Data,
+}
+
+use Kind::{Cache, Data, Logs};
 
 /// `PathLibrary.getPaths()`: the tools and their folders ("~" for the home folder, "*" for any
-/// name or the rest of a name).
-pub const LIBRARY: &[(&str, &[&str])] = &[
-    ("Android Studio", &["~/.android/", "~/Library/Application Support/Google/AndroidStudio*/", "~/Library/Logs/AndroidStudio/", "~/Library/Caches/Google/AndroidStudio*/"]),
-    ("Cargo", &["~/.cargo/", "~/.cargo/git/", "~/.cargo/registry/"]),
-    ("Carthage", &["~/Carthage/", "~/Library/Caches/org.carthage.CarthageKit/"]),
-    ("CocoaPods", &["~/Library/Caches/CocoaPods/", "~/.cocoapods/repos/"]),
-    ("Composer", &["~/.composer/cache/"]),
-    ("Conda", &["~/.conda/", "~/anaconda3/", "~/miniconda3/"]),
+/// name or the rest of a name), with what each holds, from the documentation of the tools. Some
+/// are not the caches their name says: the JetBrains IDEs and Android Studio keep their Local
+/// History in ~/Library/Caches, Poetry its virtual environments, Deno the localStorage of the
+/// programs and the history of its console; the store of pnpm holds the programs of
+/// "pnpm add -g", and the repos of CocoaPods those added by hand.
+pub const LIBRARY: &[(&str, &[(Kind, &str)])] = &[
+    (
+        "Android Studio",
+        &[
+            (Data, "~/.android/"),
+            (Data, "~/Library/Application Support/Google/AndroidStudio*/"),
+            (Logs, "~/Library/Logs/AndroidStudio/"),
+            (Logs, "~/Library/Logs/Google/AndroidStudio*/"),
+            (Data, "~/Library/Caches/Google/AndroidStudio*/"),
+        ],
+    ),
+    ("Cargo", &[(Data, "~/.cargo/"), (Cache, "~/.cargo/git/"), (Cache, "~/.cargo/registry/")]),
+    ("Carthage", &[(Data, "~/Carthage/"), (Cache, "~/Library/Caches/org.carthage.CarthageKit/")]),
+    ("CocoaPods", &[(Cache, "~/Library/Caches/CocoaPods/"), (Data, "~/.cocoapods/repos/")]),
+    ("Composer", &[(Cache, "~/.composer/cache/"), (Cache, "~/Library/Caches/composer/")]),
+    ("Conda", &[(Data, "~/.conda/"), (Data, "~/anaconda3/"), (Data, "~/miniconda3/")]),
     (
         "Cursor",
         &[
-            "~/Library/Application Support/Cursor/",
-            "~/Library/Application Support/Cursor/Cache",
-            "~/Library/Application Support/Cursor/GPUCache",
-            "~/Library/Application Support/Cursor/CachedConfigurations",
-            "~/Library/Application Support/Cursor/CachedData",
-            "~/Library/Application Support/Cursor/CachedExtensionVSIXs",
-            "~/Library/Application Support/Cursor/CachedExtensions",
-            "~/Library/Application Support/Cursor/CachedProfilesData",
-            "~/Library/Application Support/Cursor/Code Cache",
-            "~/Library/Application Support/Cursor/User",
-            "~/.cursor/",
-            "~/.cursor/extensions/",
+            (Data, "~/Library/Application Support/Cursor/"),
+            (Cache, "~/Library/Application Support/Cursor/Cache"),
+            (Cache, "~/Library/Application Support/Cursor/GPUCache"),
+            (Cache, "~/Library/Application Support/Cursor/CachedConfigurations"),
+            (Cache, "~/Library/Application Support/Cursor/CachedData"),
+            (Cache, "~/Library/Application Support/Cursor/CachedExtensionVSIXs"),
+            (Cache, "~/Library/Application Support/Cursor/CachedExtensions"),
+            (Cache, "~/Library/Application Support/Cursor/CachedProfilesData"),
+            (Cache, "~/Library/Application Support/Cursor/Code Cache"),
+            (Data, "~/Library/Application Support/Cursor/User"),
+            (Data, "~/.cursor/"),
+            (Data, "~/.cursor/extensions/"),
         ],
     ),
-    ("Deno", &["~/Library/Caches/deno"]),
-    ("Go Modules", &["~/go/bin/", "~/go/pkg/mod/"]),
-    ("Gradle", &["~/.gradle/caches/", "~/.gradle/wrapper/"]),
-    ("Haskell Stack", &["~/.stack/", "~/.stack/global-project/", "~/.stack/snapshots/"]),
-    ("IntelliJ IDEA", &["~/Library/Application Support/JetBrains/", "~/Library/Caches/JetBrains/", "~/Library/Logs/JetBrains/"]),
-    ("Maven", &["~/.m2/"]),
-    ("Nix", &["/nix/store/", "~/.cache/nix/"]),
-    ("Npm", &["/usr/local/lib/node_modules/", "~/.nvm/versions/node/*/", "~/.npm/", "~/.nvm/", "~/Library/pnpm/store", "~/.bun/install/cache"]),
-    ("Pip", &["~/Library/Caches/pip/"]),
-    ("Poetry", &["~/Library/Caches/pypoetry/", "~/Library/Application Support/pypoetry/"]),
-    ("Pub", &["~/.pub-cache/", "~/Library/Caches/flutter_engine/"]),
-    ("Pyenv", &["~/.pyenv/", "~/.pyenv/cache/"]),
-    ("Ruby Gems", &["~/.gem/", "~/.gem/ruby/*/"]),
-    ("Swift", &["~/.swiftpm/"]),
-    ("Uv", &["~/.cache/uv/", "~/.config/uv/", "~/.local/share/uv/"]),
+    ("Deno", &[(Data, "~/Library/Caches/deno")]),
+    ("Go Modules", &[(Data, "~/go/bin/"), (Cache, "~/go/pkg/mod/"), (Cache, "~/Library/Caches/go-build/")]),
+    ("Gradle", &[(Cache, "~/.gradle/caches/"), (Cache, "~/.gradle/wrapper/")]),
+    ("Haskell Stack", &[(Data, "~/.stack/"), (Data, "~/.stack/global-project/"), (Cache, "~/.stack/snapshots/")]),
+    (
+        "IntelliJ IDEA",
+        &[
+            (Data, "~/Library/Application Support/JetBrains/"),
+            (Data, "~/Library/Caches/JetBrains/"),
+            (Logs, "~/Library/Logs/JetBrains/"),
+        ],
+    ),
+    ("Maven", &[(Data, "~/.m2/")]),
+    ("Nix", &[(Data, "/nix/store/"), (Cache, "~/.cache/nix/")]),
+    (
+        "Npm",
+        &[
+            (Data, "/usr/local/lib/node_modules/"),
+            (Data, "~/.nvm/versions/node/*/"),
+            (Cache, "~/.npm/"),
+            (Data, "~/.nvm/"),
+            (Data, "~/Library/pnpm/store"),
+            (Cache, "~/Library/Caches/pnpm/"),
+            (Cache, "~/.bun/install/cache"),
+        ],
+    ),
+    ("Pip", &[(Cache, "~/Library/Caches/pip/")]),
+    ("Poetry", &[(Data, "~/Library/Caches/pypoetry/"), (Data, "~/Library/Application Support/pypoetry/")]),
+    ("Pub", &[(Data, "~/.pub-cache/"), (Cache, "~/Library/Caches/flutter_engine/")]),
+    ("Pyenv", &[(Data, "~/.pyenv/"), (Cache, "~/.pyenv/cache/")]),
+    ("Ruby Gems", &[(Data, "~/.gem/"), (Data, "~/.gem/ruby/*/")]),
+    ("Swift", &[(Data, "~/.swiftpm/"), (Cache, "~/Library/Caches/org.swift.swiftpm/")]),
+    ("Uv", &[(Cache, "~/.cache/uv/"), (Data, "~/.config/uv/"), (Data, "~/.local/share/uv/")]),
     (
         "VS Code",
         &[
-            "~/Library/Application Support/Code/",
-            "~/Library/Application Support/Code/Cache",
-            "~/Library/Application Support/Code/GPUCache",
-            "~/Library/Application Support/Code/CachedConfigurations",
-            "~/Library/Application Support/Code/CachedData",
-            "~/Library/Application Support/Code/CachedExtensionVSIXs",
-            "~/Library/Application Support/Code/CachedExtensions",
-            "~/Library/Application Support/Code/CachedProfilesData",
-            "~/Library/Application Support/Code/Code Cache",
-            "~/Library/Application Support/Code/User",
-            "~/.vscode/",
-            "~/.vscode/extensions/",
-            "~/.vscode/cli/",
+            (Data, "~/Library/Application Support/Code/"),
+            (Cache, "~/Library/Application Support/Code/Cache"),
+            (Cache, "~/Library/Application Support/Code/GPUCache"),
+            (Cache, "~/Library/Application Support/Code/CachedConfigurations"),
+            (Cache, "~/Library/Application Support/Code/CachedData"),
+            (Cache, "~/Library/Application Support/Code/CachedExtensionVSIXs"),
+            (Cache, "~/Library/Application Support/Code/CachedExtensions"),
+            (Cache, "~/Library/Application Support/Code/CachedProfilesData"),
+            (Cache, "~/Library/Application Support/Code/Code Cache"),
+            (Data, "~/Library/Application Support/Code/User"),
+            (Data, "~/.vscode/"),
+            (Data, "~/.vscode/extensions/"),
+            (Data, "~/.vscode/cli/"),
         ],
     ),
     (
         "Xcode",
         &[
-            "~/Library/Caches/com.apple.dt.xcodebuild/",
-            "~/Library/Caches/com.apple.dt.Xcode.sourcecontrol.Git/",
-            "~/Library/Developer/CoreSimulator/Devices/",
-            "~/Library/Developer/DeveloperDiskImages/",
-            "~/Library/Developer/Xcode/Archives/",
-            "~/Library/Developer/Xcode/DerivedData/",
-            "~/Library/Developer/Xcode/DocumentationCache/",
-            "~/Library/Developer/Xcode/iOS DeviceSupport/",
-            "~/Library/Developer/Xcode/tvOS DeviceSupport/",
-            "~/Library/Developer/Xcode/watchOS DeviceSupport/",
-            "~/Library/Developer/Xcode/macOS DeviceSupport/",
-            "~/Library/Developer/Xcode/UserData/",
+            (Cache, "~/Library/Caches/com.apple.dt.xcodebuild/"),
+            (Cache, "~/Library/Caches/com.apple.dt.Xcode.sourcecontrol.Git/"),
+            (Data, "~/Library/Developer/CoreSimulator/Devices/"),
+            (Data, "~/Library/Developer/DeveloperDiskImages/"),
+            (Data, "~/Library/Developer/Xcode/Archives/"),
+            (Cache, "~/Library/Developer/Xcode/DerivedData/"),
+            (Cache, "~/Library/Developer/Xcode/DocumentationCache/"),
+            (Data, "~/Library/Developer/Xcode/iOS DeviceSupport/"),
+            (Data, "~/Library/Developer/Xcode/tvOS DeviceSupport/"),
+            (Data, "~/Library/Developer/Xcode/watchOS DeviceSupport/"),
+            (Data, "~/Library/Developer/Xcode/macOS DeviceSupport/"),
+            (Data, "~/Library/Developer/Xcode/UserData/"),
         ],
     ),
-    ("Yarn", &["~/.cache/yarn/", "~/.yarn-cache/", "~/.yarn/global/"]),
-    ("Zed", &["~/.config/zed/", "~/Library/Caches/Zed/", "~/Library/Application Support/Zed/", "~/Library/Application Support/Zed/node/cache/"]),
+    (
+        "Yarn",
+        &[
+            (Cache, "~/.cache/yarn/"),
+            (Cache, "~/.yarn-cache/"),
+            (Data, "~/.yarn/global/"),
+            (Cache, "~/.yarn/berry/cache/"),
+            (Cache, "~/Library/Caches/Yarn/"),
+        ],
+    ),
+    (
+        "Zed",
+        &[
+            (Data, "~/.config/zed/"),
+            (Cache, "~/Library/Caches/Zed/"),
+            (Logs, "~/Library/Logs/Zed/"),
+            (Data, "~/Library/Application Support/Zed/"),
+            (Cache, "~/Library/Application Support/Zed/node/cache/"),
+        ],
+    ),
 ];
 
 /// What the listing needs to know of the disk.
@@ -142,12 +205,16 @@ pub fn has_content(path: &str, disk: &Disk) -> bool {
 }
 
 /// The tools with something on the disk and their paths (sorted, as the Swift page sorted
-/// them), by tool name.
-pub fn environments(home: &str, disk: &Disk) -> BTreeMap<String, Vec<String>> {
+/// them) with what each holds, by tool name.
+pub fn environments(home: &str, disk: &Disk) -> BTreeMap<String, Vec<(String, Kind)>> {
     LIBRARY
         .iter()
         .map(|(name, patterns)| {
-            let paths: BTreeSet<String> = patterns.iter().flat_map(|p| matches(p, home, disk)).filter(|p| has_content(p, disk)).collect();
+            let paths: BTreeMap<String, Kind> = patterns
+                .iter()
+                .flat_map(|(kind, pattern)| matches(pattern, home, disk).into_iter().map(|path| (path, *kind)))
+                .filter(|(path, _)| has_content(path, disk))
+                .collect();
             (name.to_string(), paths.into_iter().collect())
         })
         .collect()

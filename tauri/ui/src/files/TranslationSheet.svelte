@@ -75,10 +75,7 @@
   }
 
   function keydown(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      oncancel();
-    } else if (event.key === "Enter" && !(event.target instanceof HTMLInputElement)) {
+    if (event.key === "Enter" && !(event.target instanceof HTMLInputElement)) {
       event.preventDefault();
       confirm();
     }

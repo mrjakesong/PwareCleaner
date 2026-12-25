@@ -51,7 +51,7 @@ export const CATEGORIES: { id: Category; title: string; icon: string }[] = [
 ];
 
 export interface FileGroup<Row extends FileRow = FileRow> {
-  category: (typeof CATEGORIES)[number];
+  category: { id: string; title: string; icon: string };
   files: Row[];
   totalSize: number;
 }
@@ -61,9 +61,21 @@ export interface FileGroup<Row extends FileRow = FileRow> {
 export function groupFiles<Row extends FileRow>(files: Row[]): FileGroup<Row>[] {
   return CATEGORIES.map((category) => {
     const inGroup = files.filter((f) => f.category === category.id);
-    return { category, files: inGroup, totalSize: inGroup.reduce((sum, f) => sum + f.size, 0) };
+    return { category, files: inGroup, totalSize: sizeOf(inGroup) };
   }).filter((g) => g.files.length > 0);
 }
+
+/** What only Spotlight found, in one group after the files of the app: with the search of the
+ * contents on, other apps' files that mention the app can be far more than its own. */
+export function spotlightGroup(files: FileRow[]): FileGroup {
+  return {
+    category: { id: "spotlight", title: "Other files found by Spotlight", icon: "magnifyingglass" },
+    files,
+    totalSize: sizeOf(files),
+  };
+}
+
+export const sizeOf = (files: FileRow[]) => files.reduce((sum, f) => sum + f.size, 0);
 
 /** What "Select All" ticks (`automaticSelection`): every file but personal folders, shared
  * app data and loose Spotlight matches, plus the app itself wherever it is. Files in the

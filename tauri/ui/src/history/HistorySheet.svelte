@@ -64,7 +64,7 @@
   }
 </script>
 
-<StandardSheet title={t("Delete History")} width={700} height={500} onclose={close}>
+<StandardSheet title={t("Delete History")} width={700} height={500} onclose={close} closable={!restoring}>
   {#snippet content()}
     {#if records.length === 0}
       <div class="empty">

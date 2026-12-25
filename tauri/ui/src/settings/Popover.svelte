@@ -3,6 +3,7 @@
      on its left (arrowEdge .trailing). -->
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { closesOnEscape } from "../lib/escape";
 
   let {
     open = $bindable(false),
@@ -36,14 +37,11 @@
     const outside = (event: MouseEvent) => {
       if (root && !root.contains(event.target as Node)) close();
     };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
     document.addEventListener("mousedown", outside);
-    document.addEventListener("keydown", escape);
+    const forget = closesOnEscape(close);
     return () => {
       document.removeEventListener("mousedown", outside);
-      document.removeEventListener("keydown", escape);
+      forget();
     };
   });
 </script>

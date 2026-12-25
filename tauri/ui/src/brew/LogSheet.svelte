@@ -5,16 +5,7 @@
   import { t } from "../lib/i18n.svelte";
 
   let { text, onclose }: { text: string; onclose: () => void } = $props();
-
-  function keydown(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      onclose();
-    }
-  }
 </script>
-
-<svelte:window onkeydown={keydown} />
 
 <StandardSheet title={t("Homebrew Auto-Update Log")} width={700} height={500} {onclose}>
   {#snippet content()}

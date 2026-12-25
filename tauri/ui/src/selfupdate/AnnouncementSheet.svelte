@@ -1,6 +1,7 @@
 <!-- The announcement of this version (AlinFoundation's FeatureView): its features, then its
      warnings. Close marks it as seen. -->
 <script lang="ts">
+  import { closesOnEscape } from "../lib/escape";
   import { api } from "../lib/api";
   import { t } from "../lib/i18n.svelte";
   import { selfUpdate } from "./selfUpdate.svelte";
@@ -13,6 +14,8 @@
     void api.selfUpdateAnnouncementViewed();
     onclose?.();
   }
+
+  $effect(() => closesOnEscape(close));
 </script>
 
 <div class="backdrop">

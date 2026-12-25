@@ -1,6 +1,7 @@
 <!-- One category of the categorized view (port of FileCategoryView in
      Views/FilesView/FileCategory.swift): a header with its chevron, its box, its name, the
-     number of files and their size, then its files, indented. -->
+     number of files and their size, then its files, indented. The files only Spotlight found are
+     such a category too, without a box: each is ticked by itself. -->
 <script lang="ts" generics="Row extends FileRow">
   import type { Snippet } from "svelte";
   import Symbol from "../lib/Symbol.svelte";
@@ -15,7 +16,7 @@
     expanded,
     selected,
     ontoggleexpand,
-    ontoggleselection,
+    ontoggleselection = undefined,
     ontoggle,
     onunlink,
     item,
@@ -25,7 +26,8 @@
     expanded: boolean;
     selected: Set<string>;
     ontoggleexpand: () => void;
-    ontoggleselection: (allSelected: boolean) => void;
+    /** None: no box for the whole category. */
+    ontoggleselection?: ((allSelected: boolean) => void) | undefined;
     ontoggle: (file: Row) => void;
     onunlink?: (file: FileRow) => void;
     /** A line of another list (the orphaned files), instead of a file of an app. */
@@ -51,20 +53,23 @@
     >
       <Symbol name={expanded ? "chevron.down" : "chevron.right"} size={10} />
     </button>
-    <button
-      class="box"
-      class:on={allSelected || someSelected}
-      onclick={(event) => {
-        event.stopPropagation();
-        ontoggleselection(allSelected);
-      }}
-      aria-label={allSelected ? t("Deselect all files in this category") : t("Select all files in this category")}
-      title={allSelected ? t("Deselect all files in this category") : t("Select all files in this category")}
-    >
-      <Symbol name={allSelected ? "checkmark.circle.fill" : someSelected ? "circle.lefthalf.filled" : "circle"} size={15} />
-    </button>
+    {#if ontoggleselection}
+      <button
+        class="box"
+        class:on={allSelected || someSelected}
+        onclick={(event) => {
+          event.stopPropagation();
+          ontoggleselection(allSelected);
+        }}
+        aria-label={allSelected ? t("Deselect all files in this category") : t("Select all files in this category")}
+        title={allSelected ? t("Deselect all files in this category") : t("Select all files in this category")}
+      >
+        <Symbol name={allSelected ? "checkmark.circle.fill" : someSelected ? "circle.lefthalf.filled" : "circle"} size={15} />
+      </button>
+    {/if}
     <span class="title">{t(group.category.title)}</span>
-    <span class="count">({group.files.length})</span>
+    <!-- Without a box, the files ticked are said even when the category is folded. -->
+    <span class="count">({!ontoggleselection && count > 0 ? `${count}/` : ""}{group.files.length})</span>
     <span class="spacer"></span>
     <span class="count monospaced-digits">{sizeText}</span>
   </div>
