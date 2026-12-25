@@ -130,7 +130,7 @@ fn options() -> std::fs::OpenOptions {
     options
 }
 
-/// Adds `text` at the end of `file`. Administrators may write in /Library/Logs: what is there
+/// Adds `text` at the end of `file`. Others than root may be able to write in /Library/Logs: what is there
 /// under this name is used only when it is a plain file of ours that nobody else can write and
 /// that has no other name; anything else (a link, the file of someone) is taken away first,
 /// never followed.

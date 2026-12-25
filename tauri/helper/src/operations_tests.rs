@@ -43,7 +43,7 @@ fn entries_are_added_to_a_file_others_cannot_read() {
     assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o137, 0);
 }
 
-/// Administrators may write in /Library/Logs: the helper must not be led to write, as root,
+/// Others than root may be able to write in /Library/Logs: the helper must not be led to write, as root,
 /// in the file of its choice.
 #[test]
 fn what_stands_in_the_place_of_the_log_is_replaced_not_followed() {
