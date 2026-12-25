@@ -69,8 +69,9 @@ struct Keys {
     /// programs "updater" and "crashreporter" ticked com.apple.UserAccountUpdater.plist,
     /// ~/Library/Caches/com.google.GoogleUpdater or another app's build files.
     entitlements_exact: Vec<String>,
-    /// Those of `entitlements_exact` that are app groups: other apps of the vendor may belong to
-    /// them ("UBF8T346G9.Office" of Word is Excel's too).
+    /// Its app groups, never among the two others: other apps of the vendor may belong to them
+    /// ("UBF8T346G9.Office" of Word is Excel's too), even when they hold the app's name
+    /// ("2BUA8C4S2C.com.1password" of 1Password is 1Password for Safari's too).
     app_groups: Vec<String>,
     team: Option<String>,
     /// The bundle identifiers of the bundles inside the app (login items, helpers, XPC
@@ -116,6 +117,7 @@ impl Keys {
         let (entitlements, entitlements_exact): (Vec<String>, Vec<String>) = app
             .entitlements
             .iter()
+            .filter(|e| !app.app_groups.contains(e))
             .map(|e| match_format(e))
             .filter(|e| !e.is_empty() && !HELPER_SUFFIXES.contains(&e.as_str()) && !GENERIC_PROGRAM_NAMES.contains(&e.as_str()))
             .partition(|e| names_the_app(e));
@@ -132,7 +134,7 @@ impl Keys {
             company: (raw.len() == 3).then(|| match_format(raw[1])).filter(|c| c != "apple"),
             entitlements,
             entitlements_exact,
-            app_groups: app.app_groups.iter().map(|g| match_format(g)).collect(),
+            app_groups: app.app_groups.iter().map(|g| match_format(g)).filter(|g| !g.is_empty()).collect(),
             team: app.team_identifier.as_deref().map(match_format),
             // Only those of the app's own publisher: an embedded framework's services
             // (org.sparkle-project.…) are in many apps.
@@ -706,12 +708,9 @@ impl AppFileSearch<'_> {
         // An item named after an app group (~/Library/Application Scripts/UBF8T346G9.Office) may
         // be other apps' too: listed without being selected, as the group's folder in
         // ~/Library/Group Containers, unless something below says it is the app's.
-        let mut by_group = None;
+        let by_group = keys.app_groups.iter().any(|g| item_name == *g).then_some(Found::Guess);
         if keys.entitlements_exact.iter().any(|e| item_name == *e) {
-            if !keys.app_groups.iter().any(|g| item_name == *g) {
-                return Some(Found::Sure);
-            }
-            by_group = Some(Found::Guess);
+            return Some(Found::Sure);
         }
         // A program's name only held by the item is a guess: the bundle identifier, checked
         // below, can still make it sure (com.hnc.Discord.plist holds "discord" and the identifier).

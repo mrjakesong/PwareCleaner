@@ -983,4 +983,17 @@ fn what_is_named_after_an_app_group_is_not_selected() {
         let ticked = selected(&home, &files);
         assert!(own.iter().all(|path| ticked.contains(&path.to_string())), "{ticked:?}");
     }
+
+    // 1Password for Safari belongs to the group that holds the name of 1Password.
+    let group = "2BUA8C4S2C.com.1password";
+    let app = SearchedApp {
+        entitlements: vec![group.into()],
+        app_groups: vec![group.into()],
+        ..searched(bundle(&home, "Applications/1Password.app", "com.1password.1password", "1Password"), "com.1password.1password", "1Password")
+    };
+    let path = home.dir(&format!("Library/Caches/{group}"));
+    for sensitivity in [Sensitivity::Strict, Sensitivity::Enhanced, Sensitivity::Deep] {
+        let files = run_among_others(&home, &app, sensitivity);
+        assert!(files.paths.contains(&path) && files.loose.contains(&path), "{:?} {:?}", files.paths, files.loose);
+    }
 }
