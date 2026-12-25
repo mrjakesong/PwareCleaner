@@ -11,6 +11,7 @@
   import { api, type Excluded, type OrphanRow } from "../lib/api";
   import { language, t } from "../lib/i18n.svelte";
   import { popupBelow } from "../lib/menu";
+  import { showFailure } from "../lib/failure";
   import { getPref, pref } from "../lib/prefs.svelte";
   import { confirmedRemoval } from "../lib/removal";
   import { appState, loadApps } from "../state.svelte";
@@ -173,24 +174,29 @@
   }
 
   async function excludeItems(paths: string[]) {
-    await api.excludeOrphans(paths).catch((e: unknown) => console.error(e));
-    drop(paths);
+    try {
+      await api.excludeOrphans(paths);
+      drop(paths);
+    } catch (error) {
+      await showFailure(error);
+    }
     void loadExcluded();
   }
 
   async function linkItems(appPath: string, paths: string[], link: boolean) {
-    await api.linkOrphans(appPath, paths, link).catch((e: unknown) => console.error(e));
-    if (link) {
-      drop(paths);
-    } else {
-      rows = rows.map((r) => (paths.includes(r.path) ? { ...r, linkedApp: null } : r));
+    try {
+      await api.linkOrphans(appPath, paths, link);
+      if (link) drop(paths);
+      else rows = rows.map((r) => (paths.includes(r.path) ? { ...r, linkedApp: null } : r));
+    } catch (error) {
+      await showFailure(error);
     }
     void loadExcluded();
   }
 
   async function restore(path: string) {
-    const row = await api.restoreOrphan(path).catch((e: unknown) => {
-      console.error(e);
+    const row = await api.restoreOrphan(path).catch(async (error: unknown) => {
+      await showFailure(error);
       return null;
     });
     if (row && !rows.some((r) => r.path === row.path)) rows = [...rows, row];

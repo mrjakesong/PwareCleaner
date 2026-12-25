@@ -10,6 +10,7 @@
   import { api } from "../lib/api";
   import { language, t } from "../lib/i18n.svelte";
   import { popupBelow, type MenuEntry } from "../lib/menu";
+  import { showFailure } from "../lib/failure";
   import { pref } from "../lib/prefs.svelte";
   import { confirmedRemoval, isInside } from "../lib/removal";
   import { appState, loadVolumes } from "../state.svelte";
@@ -168,8 +169,8 @@
         excludeSystemFolders,
       })
       .catch((error: unknown) => {
-        console.error(error);
         finish();
+        void showFailure(error);
       });
   }
 

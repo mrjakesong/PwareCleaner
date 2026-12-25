@@ -9,6 +9,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import Symbol from "../lib/Symbol.svelte";
   import { api, type DevEnvironment } from "../lib/api";
+  import { showFailure } from "../lib/failure";
   import { language, t } from "../lib/i18n.svelte";
   import { popupBelow } from "../lib/menu";
   import { pref } from "../lib/prefs.svelte";
@@ -98,7 +99,7 @@
         current,
       );
     } catch (error) {
-      console.error(error);
+      await showFailure(error);
     } finally {
       if (current === run) loading = false;
     }

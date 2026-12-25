@@ -3,6 +3,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { api } from "./lib/api";
+import { showFailure } from "./lib/failure";
 import { format, language, t } from "./lib/i18n.svelte";
 import { PAGES, afterRestore, appState, refreshPage } from "./state.svelte";
 
@@ -56,7 +57,7 @@ export async function updateDebugItems(): Promise<void> {
 function exportDebugInfo(): void {
   const app = shownApp();
   const files = app && app.bundleIdentifier !== "" ? appState.foundFiles : [];
-  api.exportDebugInfo(t("Select Folder"), app && app.bundleIdentifier !== "" ? app.path : null, files).catch((e: unknown) => console.error(e));
+  api.exportDebugInfo(t("Select Folder"), app && app.bundleIdentifier !== "" ? app.path : null, files).catch(showFailure);
 }
 
 /** PwareCleaner › Uninstall PwareCleaner, after the warning of the Swift app. */
@@ -162,7 +163,7 @@ export async function installMenu(): Promise<void> {
       () => {
         const app = shownApp();
         if (app && appState.selectedFiles.length > 0) {
-          api.bundleFiles(app.name, appState.selectedFiles).catch((e: unknown) => console.error(e));
+          api.bundleFiles(app.name, appState.selectedFiles).catch(showFailure);
         }
       },
       "CmdOrCtrl+B",
@@ -172,7 +173,7 @@ export async function installMenu(): Promise<void> {
       () => {
         const app = shownApp();
         if (app && app.bundleIdentifier !== "") {
-          api.exportFilePaths(app.name, app.version, appState.selectedFiles, t("Select Folder")).catch((e: unknown) => console.error(e));
+          api.exportFilePaths(app.name, app.version, appState.selectedFiles, t("Select Folder")).catch(showFailure);
         }
       },
       "CmdOrCtrl+E",
@@ -203,7 +204,7 @@ export async function installMenu(): Promise<void> {
   const open = (url: string) => () => void api.openPath(url);
   updaterLogItem = await item(
     t("Export Updater Debug Log..."),
-    () => void api.exportUpdaterDebugLog(t("Select Folder")).catch((e: unknown) => console.error(e)),
+    () => void api.exportUpdaterDebugLog(t("Select Folder")).catch(showFailure),
     "CmdOrCtrl+Shift+U",
   );
   updaterHasLog = await api.updaterHasDebugLog().catch(() => false);

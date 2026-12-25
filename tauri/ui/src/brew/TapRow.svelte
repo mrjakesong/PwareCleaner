@@ -25,7 +25,7 @@
       formulae = found.formulae;
       casks = found.casks;
     } catch (error) {
-      console.error(error);
+      await api.showAlert("critical", t("Error"), brewErrorText(error), [t("Okay")]);
       formulae = [];
       casks = [];
     } finally {

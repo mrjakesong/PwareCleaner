@@ -6,6 +6,7 @@
   import MiddleText from "../lib/MiddleText.svelte";
   import { api, type Workspace } from "../lib/api";
   import { t } from "../lib/i18n.svelte";
+  import { showFailure } from "../lib/failure";
   import { confirmedRemoval, showRemovalFailure } from "../lib/removal";
   import { updateUndoItems } from "../appMenu";
 
@@ -36,7 +37,7 @@
       workspaces = await api.workspaceOrphans(ide);
       scanned = true;
     } catch (error) {
-      console.error(error);
+      await showFailure(error);
     } finally {
       scanning = false;
     }

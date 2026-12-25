@@ -10,6 +10,7 @@
   import { api } from "../lib/api";
   import { language, t } from "../lib/i18n.svelte";
   import { popupBelow } from "../lib/menu";
+  import { showFailure } from "../lib/failure";
   import { getPref, jsonFromBytes, pref } from "../lib/prefs.svelte";
   import { appState, loadApps } from "../state.svelte";
   import { updateUndoItems } from "../appMenu";
@@ -189,7 +190,7 @@
       await loadApps();
       await measure(apps.map((a) => a.path));
     } catch (error) {
-      console.error(error);
+      await showFailure(error);
     } finally {
       processing = false;
     }

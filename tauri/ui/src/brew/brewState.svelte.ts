@@ -68,7 +68,7 @@ export async function loadInstalled(only: string[] | null = null): Promise<void>
     brew.formulae = found.formulae;
     brew.casks = found.casks;
   } catch (error) {
-    console.error(error);
+    await api.showAlert("critical", t("Error"), brewErrorText(error), [t("Okay")]);
     return;
   } finally {
     if (current === installedRun) brew.loadingInstalled = false;
@@ -160,7 +160,7 @@ export async function loadTaps(): Promise<void> {
     const found = await api.brewTaps();
     if (current === tapsRun) brew.taps = found;
   } catch (error) {
-    console.error(error);
+    await api.showAlert("critical", t("Error"), brewErrorText(error), [t("Okay")]);
   } finally {
     if (current === tapsRun) brew.loadingTaps = false;
   }
@@ -292,9 +292,9 @@ export async function install(name: string, cask: boolean, label: string, always
   }
 }
 
-async function upgrade(name: string): Promise<boolean> {
+async function upgrade(name: string, cask: boolean): Promise<boolean> {
   try {
-    await api.brewUpgrade(name);
+    await api.brewUpgrade(name, cask);
     return true;
   } catch (error) {
     await api.showAlert("critical", t("Error"), brewErrorText(error), [t("Okay")]);
@@ -308,7 +308,7 @@ export async function update(name: string, cask: boolean, label: string): Promis
   if (!(await confirm(false, "informational", t("Update %@?", label), message, t("Update")))) return;
   setBusy(name, cask, "installing");
   try {
-    await upgrade(name);
+    await upgrade(name, cask);
     await changed(name, cask);
   } finally {
     setBusy(name, cask, null);
@@ -320,7 +320,7 @@ export async function updateAll(packages: { name: string; isCask: boolean }[]): 
   for (const p of packages) setBusy(p.name, p.isCask, "installing");
   try {
     for (const p of packages) {
-      await upgrade(p.name);
+      await upgrade(p.name, p.isCask);
       setBusy(p.name, p.isCask, null);
     }
   } finally {

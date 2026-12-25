@@ -247,22 +247,23 @@ pub async fn brew_pin(app: tauri::AppHandle, name: String, pin: bool) -> BrewRes
 
 /// Upgrade one package, or all of them without a name.
 #[tauri::command]
-pub async fn brew_upgrade(app: tauri::AppHandle, name: Option<String>) -> BrewResult<()> {
-    blocking(move || upgrade(&app, name)).await
+pub async fn brew_upgrade(app: tauri::AppHandle, name: Option<String>, cask: bool) -> BrewResult<()> {
+    blocking(move || upgrade(&app, name, cask)).await
 }
 
-/// `upgradePackage` (also the Updates page's Homebrew updates).
-pub fn upgrade(app: &tauri::AppHandle, name: Option<String>) -> BrewResult<()> {
+/// `upgradePackage` (also the Updates page's Homebrew updates). Homebrew is told the kind of
+/// the package: with a formula and a cask of the same name, it takes the formula.
+pub fn upgrade(app: &tauri::AppHandle, name: Option<String>, cask: bool) -> BrewResult<()> {
     {
         let app = app.clone();
         let mut arguments = vec!["upgrade"];
         if let Some(name) = &name {
             check_name(name)?;
-            arguments.push(name);
+            arguments.extend([if cask { "--cask" } else { "--formula" }, name]);
         }
         // A pinned formula is unpinned for its update, then pinned again at its new version
         // (the Swift app did so only when no confirmation alert was asked).
-        let pinned = name.as_deref().is_some_and(crate::ui_brew_browse::is_pinned);
+        let pinned = !cask && name.as_deref().is_some_and(crate::ui_brew_browse::is_pinned);
         if let (true, Some(name)) = (pinned, &name) {
             let _ = brew(&app, &["unpin", name]);
         }

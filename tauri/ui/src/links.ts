@@ -3,6 +3,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { api } from "./lib/api";
+import { showFailure } from "./lib/failure";
 import { t } from "./lib/i18n.svelte";
 import { updateUndoItems } from "./appMenu";
 import { PAGES, appState, closeApp, loadApps, rowForPath, showAppInFiles } from "./state.svelte";
@@ -147,7 +148,7 @@ async function handle(received: Received): Promise<void> {
       const add = value.add === true;
       const path = String(value.path ?? "");
       if (await confirmed(`appsPaths ${add ? "add" : "remove"} ${path}`)) {
-        await (add ? api.dropAppFolders([path]) : api.removeAppFolder(path)).catch((e: unknown) => console.error(e));
+        await (add ? api.dropAppFolders([path]) : api.removeAppFolder(path)).catch(showFailure);
         await loadApps();
       }
       break;
@@ -156,12 +157,12 @@ async function handle(received: Received): Promise<void> {
       const add = value.add === true;
       const path = String(value.path ?? "");
       if (await confirmed(`orphanedPaths ${add ? "add" : "remove"} ${path}`)) {
-        await (add ? api.dropExclusions([path]) : api.removeExclusion(path)).catch((e: unknown) => console.error(e));
+        await (add ? api.dropExclusions([path]) : api.removeExclusion(path)).catch(showFailure);
       }
       break;
     }
     case "resetSettings":
-      if (await confirmed("resetSettings")) await api.resetSettings().catch((e: unknown) => console.error(e));
+      if (await confirmed("resetSettings")) await api.resetSettings().catch(showFailure);
       break;
     case "checkUpdates":
       // As the Swift app: with the sheet, not forced (nothing when the frequency is Never).

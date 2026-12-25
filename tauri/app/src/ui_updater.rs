@@ -816,7 +816,7 @@ fn update_one(app: &tauri::AppHandle, row: Row) {
             Some(cask) => {
                 say_for(Source::Homebrew, &format!("Starting Homebrew update for {name} ({cask})..."));
                 set_status(&row.id, Status::Downloading, 0.0);
-                crate::ui_brew::upgrade(app, Some(cask)).map_err(|e| brew_error_text(&e))
+                crate::ui_brew::upgrade(app, Some(cask), true).map_err(|e| brew_error_text(&e))
             }
             None => Err("No cask".to_string()),
         },

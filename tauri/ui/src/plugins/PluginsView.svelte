@@ -9,6 +9,7 @@
   import { api, type PluginRow as Plugin } from "../lib/api";
   import { language, t } from "../lib/i18n.svelte";
   import { popupBelow } from "../lib/menu";
+  import { showFailure } from "../lib/failure";
   import { pref } from "../lib/prefs.svelte";
   import { confirmedRemoval } from "../lib/removal";
   import { appState } from "../state.svelte";
@@ -84,7 +85,7 @@
       consoleLine("Plugins", `✓ Loaded ${list.length} plugins`);
       void measure(list, current);
     } catch (error) {
-      console.error(error);
+      await showFailure(error);
     } finally {
       if (current === run) loading = false;
     }

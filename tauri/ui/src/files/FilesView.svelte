@@ -10,6 +10,8 @@
   import { language, t } from "../lib/i18n.svelte";
   import { getPref, pref } from "../lib/prefs.svelte";
   import { confirmedRemoval } from "../lib/removal";
+  import { showFailure } from "../lib/failure";
+  import { brewErrorText } from "../brew/brewState.svelte";
   import { appState, closeApp, forgetApp, rowForPath, showAppInFiles } from "../state.svelte";
   import { updateUndoItems } from "../appMenu";
   import FileCategoryView from "./FileCategoryView.svelte";
@@ -168,7 +170,12 @@
 
   async function unlink(file: FileRow) {
     if (!found) return;
-    await api.unlinkFile(found.app.path, file.path).catch((e: unknown) => console.error(e));
+    try {
+      await api.unlinkFile(found.app.path, file.path);
+    } catch (error) {
+      await showFailure(error);
+      return;
+    }
     files = files.filter((f) => f.path !== file.path);
     const next = new Set(selected);
     next.delete(file.path);
@@ -217,7 +224,9 @@
         try {
           await api.brewUninstall(cask, true, true, false);
         } catch (error) {
+          // The app is gone, but Homebrew still lists its cask.
           console.error(`Homebrew cleanup failed for ${cask}:`, error);
+          await api.showAlert("critical", t("Uninstall Error"), brewErrorText(error), [t("Okay")]);
         } finally {
           brewCleanup = false;
         }
