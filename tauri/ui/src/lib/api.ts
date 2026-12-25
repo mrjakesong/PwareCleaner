@@ -623,7 +623,7 @@ export const api = {
   brewUninstall: (name: string, cask: boolean, zap: boolean, ignoreDependencies: boolean) =>
     invoke<{ warnings: string[] }>("brew_uninstall", { name, cask, zap, ignoreDependencies }),
   brewPin: (name: string, pin: boolean) => invoke<void>("brew_pin", { name, pin }),
-  brewUpgrade: (name: string | null) => invoke<void>("brew_upgrade", { name }),
+  brewUpgrade: (name: string | null, cask: boolean) => invoke<void>("brew_upgrade", { name, cask }),
   brewVersionInfo: () => invoke<BrewVersionInfo>("brew_version_info"),
   brewUpdate: () => invoke<void>("brew_update"),
   brewDoctor: () => invoke<{ output: string; healthy: boolean }>("brew_doctor"),

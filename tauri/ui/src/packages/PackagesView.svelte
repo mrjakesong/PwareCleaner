@@ -9,7 +9,9 @@
   import { api, type PackageRow as Package } from "../lib/api";
   import { language, t } from "../lib/i18n.svelte";
   import { popupBelow } from "../lib/menu";
+  import { showFailure } from "../lib/failure";
   import { pref } from "../lib/prefs.svelte";
+  import { confirmedRemoval } from "../lib/removal";
   import { appState } from "../state.svelte";
   import { updateUndoItems } from "../appMenu";
   import { relativeTime } from "../files/fileList";
@@ -67,7 +69,7 @@
       // The rows left open show their files again.
       for (const id of expanded) if (list.some((p) => p.id === id)) void loadFiles(id);
     } catch (error) {
-      console.error(error);
+      await showFailure(error);
     } finally {
       if (current === run) loading = false;
     }
@@ -161,7 +163,7 @@
         );
       }
     } catch (error) {
-      console.error(error);
+      await showFailure(error);
     } finally {
       setBusy(pkg.id, false);
     }
@@ -208,7 +210,7 @@
         await api.showAlert("critical", t("Uninstall Failed"), message, [t("Okay")]);
       }
     } catch (error) {
-      console.error(error);
+      await showFailure(error);
     } finally {
       setBusy(pkg.id, false);
     }
@@ -216,6 +218,7 @@
 
   /** Remove (one file) or Remove All of a row. */
   async function removeFiles(pkg: Package, chosen: string[], all: boolean) {
+    if (!(await confirmedRemoval())) return;
     setBusy(pkg.id, true);
     try {
       const result = await api.removePackageFiles(pkg.id, chosen, false);
@@ -228,7 +231,7 @@
         await api.showAlert("critical", t("Removal Failed"), message, [t("Okay")]);
       }
     } catch (error) {
-      console.error(error);
+      await showFailure(error);
     } finally {
       setBusy(pkg.id, false);
     }

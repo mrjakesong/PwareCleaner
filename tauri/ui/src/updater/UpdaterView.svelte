@@ -124,7 +124,7 @@
     class="update-all"
     title={updater.state.updatingAll ? t("Updating apps...") : t("Update all available apps")}
     aria-label={t("Update All")}
-    disabled={rows.length === 0 || updater.state.scanningSources.length > 0 || updater.state.updatingAll}
+    disabled={updatable.length === 0 || updater.state.scanningSources.length > 0 || updater.state.updatingAll}
     onclick={() => void api.updaterUpdateAll()}
   >
     {#if updater.state.updatingAll}

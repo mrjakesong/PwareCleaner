@@ -19,9 +19,11 @@ export const brew = $state({
   loadingInstalled: false,
   taps: [] as BrewTap[],
   loadingTaps: false,
-  /** The installed packages with a newer version (`outdatedPackages`); null until checked. */
+  /** The installed packages with a newer version (`outdatedPackages`), by `infoKey`; null until
+   * checked. */
   outdated: null as string[] | null,
-  /** Installed and available versions of the outdated packages, by name (`outdatedPackagesMap`). */
+  /** Installed and available versions of the outdated packages (`outdatedPackagesMap`), by
+   * `infoKey`: by name alone, a formula and a cask of the same name were outdated together. */
   outdatedVersions: {} as Record<string, BrewOutdated>,
   loadingOutdated: false,
   /** What Homebrew offers (`allAvailableFormulae`, `allAvailableCasks`); null until loaded. */
@@ -66,7 +68,7 @@ export async function loadInstalled(only: string[] | null = null): Promise<void>
     brew.formulae = found.formulae;
     brew.casks = found.casks;
   } catch (error) {
-    console.error(error);
+    await api.showAlert("critical", t("Error"), brewErrorText(error), [t("Okay")]);
     return;
   } finally {
     if (current === installedRun) brew.loadingInstalled = false;
@@ -100,11 +102,11 @@ async function checkOutdated(packages: BrewInstalled[], replacing: string[] | nu
     );
     if (replacing === null && current !== fullCheck) return;
     const next: Record<string, BrewOutdated> = replacing === null ? {} : { ...brew.outdatedVersions };
-    if (replacing !== null) for (const name of replacing) delete next[name];
-    for (const item of found) next[item.name] = item;
+    if (replacing !== null) for (const name of replacing) for (const cask of [false, true]) delete next[infoKey(name, cask)];
+    for (const item of found) next[infoKey(item.name, item.isCask)] = item;
     // Only what is still installed.
-    const installed = new Set([...brew.formulae, ...brew.casks].map((p) => p.name));
-    for (const name of Object.keys(next)) if (!installed.has(name)) delete next[name];
+    const installed = new Set([...brew.formulae, ...brew.casks].map((p) => infoKey(p.name, p.isCask)));
+    for (const key of Object.keys(next)) if (!installed.has(key)) delete next[key];
     brew.outdatedVersions = next;
     brew.outdated = Object.keys(next);
   } catch (error) {
@@ -158,7 +160,7 @@ export async function loadTaps(): Promise<void> {
     const found = await api.brewTaps();
     if (current === tapsRun) brew.taps = found;
   } catch (error) {
-    console.error(error);
+    await api.showAlert("critical", t("Error"), brewErrorText(error), [t("Okay")]);
   } finally {
     if (current === tapsRun) brew.loadingTaps = false;
   }
@@ -256,8 +258,8 @@ export function installedPackage(name: string, cask: boolean): BrewInstalled | u
 }
 
 /** The versions of an outdated package. */
-export function outdatedVersions(name: string): BrewOutdated | undefined {
-  return brew.outdatedVersions[name] ?? brew.outdatedVersions[shortName(name)];
+export function outdatedVersions(name: string, cask: boolean): BrewOutdated | undefined {
+  return brew.outdatedVersions[infoKey(name, cask)] ?? brew.outdatedVersions[infoKey(shortName(name), cask)];
 }
 
 function setBusy(name: string, cask: boolean, state: "installing" | "uninstalling" | null) {
@@ -290,9 +292,9 @@ export async function install(name: string, cask: boolean, label: string, always
   }
 }
 
-async function upgrade(name: string): Promise<boolean> {
+async function upgrade(name: string, cask: boolean): Promise<boolean> {
   try {
-    await api.brewUpgrade(name);
+    await api.brewUpgrade(name, cask);
     return true;
   } catch (error) {
     await api.showAlert("critical", t("Error"), brewErrorText(error), [t("Okay")]);
@@ -306,7 +308,7 @@ export async function update(name: string, cask: boolean, label: string): Promis
   if (!(await confirm(false, "informational", t("Update %@?", label), message, t("Update")))) return;
   setBusy(name, cask, "installing");
   try {
-    await upgrade(name);
+    await upgrade(name, cask);
     await changed(name, cask);
   } finally {
     setBusy(name, cask, null);
@@ -318,7 +320,7 @@ export async function updateAll(packages: { name: string; isCask: boolean }[]): 
   for (const p of packages) setBusy(p.name, p.isCask, "installing");
   try {
     for (const p of packages) {
-      await upgrade(p.name);
+      await upgrade(p.name, p.isCask);
       setBusy(p.name, p.isCask, null);
     }
   } finally {

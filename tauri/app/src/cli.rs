@@ -8,7 +8,19 @@ use pware_core::app_protection::{self, automatic_selection, excluding_user_conte
 use crate::removal;
 use crate::searches::{self, Settings};
 
-pub const COMMANDS: &[&str] = &["list", "list-orphaned", "uninstall", "uninstall-all", "remove-orphaned", "helper", "--help", "-h", "help"];
+const COMMANDS: &[&str] =
+    &["list", "list-orphaned", "uninstall", "uninstall-all", "remove-orphaned", "helper", "--version", "version", "--help", "-h", "help"];
+
+/// Whether the first argument is for the command line. Only what macOS itself gives an app
+/// opens the window: its options with one dash (`-AppleLanguages`, `-psn_…`) and files or
+/// links to open. An unknown command or option (`uninstal`, `--verbose`) opened the window and
+/// kept the terminal waiting: it is refused, with the usage.
+pub fn is_command_line(first: &str) -> bool {
+    if COMMANDS.contains(&first) {
+        return true;
+    }
+    first.starts_with("--") || !(first.is_empty() || first.starts_with('-') || first.contains('/'))
+}
 
 const USAGE: &str = "OVERVIEW: Command-line interface for the PwareCleaner app
 
@@ -21,6 +33,7 @@ SUBCOMMANDS:
   uninstall-all <path> [--force]  Uninstall application bundle and ALL related files at the specified path
   remove-orphaned [--yes]         Remove ALL orphaned files (To ignore files, add them to the exception list within PwareCleaner settings)
   helper [enable|disable]         Manage privileged helper tool status
+  version                         Print the version of PwareCleaner
 ";
 
 /// Runs one command; returns the exit code.
@@ -34,9 +47,17 @@ pub fn run(args: &[String]) -> i32 {
         Some("uninstall-all") => with_path(argument(), |p| uninstall(p, flag("--force"), true)),
         Some("remove-orphaned") => remove_orphaned(flag("--yes")),
         Some("helper") => helper(argument().as_deref()),
-        _ => {
+        Some("version" | "--version") => {
+            println!("{}", env!("CARGO_PKG_VERSION"));
+            0
+        }
+        Some("help" | "--help" | "-h") | None => {
             print!("{USAGE}");
             0
+        }
+        Some(unknown) => {
+            eprintln!("Error: Unknown command '{unknown}'\n\n{USAGE}");
+            64
         }
     }
 }
@@ -305,5 +326,26 @@ fn helper(action: Option<&str>) -> i32 {
         let reason = result.err().unwrap_or_else(|| format!("Failed to {action} privileged helper"));
         println!("Error: {reason}\n");
         1
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_unknown_command_does_not_open_the_window() {
+        for known in COMMANDS {
+            assert!(is_command_line(known), "{known}");
+        }
+        for unknown in ["uninstal", "List", "--verbose", "--force"] {
+            assert!(is_command_line(unknown), "{unknown}");
+            assert_eq!(run(&[unknown.to_string()]), 64, "{unknown}");
+        }
+        // What macOS gives an app: its options, a file, a link.
+        for window in ["-AppleLanguages", "-psn_0_12345", "/Applications/Some App.app", "pwarecleaner://openPwareCleaner", ""] {
+            assert!(!is_command_line(window), "{window}");
+        }
+        assert_eq!(run(&["--version".to_string()]), 0);
     }
 }

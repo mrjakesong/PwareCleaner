@@ -93,7 +93,7 @@ fn main() {
     }
     // The command line (`pwarecleaner <command>`, through the link the helper creates).
     #[cfg(target_os = "macos")]
-    if args.first().is_some_and(|a| cli::COMMANDS.contains(&a.as_str())) {
+    if args.first().is_some_and(|a| cli::is_command_line(a)) {
         std::process::exit(cli::run(&args));
     }
 

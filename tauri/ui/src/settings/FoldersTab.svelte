@@ -6,6 +6,7 @@
   import { getCurrentWebview } from "@tauri-apps/api/webview";
   import Symbol from "../lib/Symbol.svelte";
   import { api, type FolderSettings } from "../lib/api";
+  import { showFailure } from "../lib/failure";
   import { t } from "../lib/i18n.svelte";
   import { pref } from "../lib/prefs.svelte";
   import GroupBox from "./GroupBox.svelte";
@@ -23,9 +24,9 @@
   const lockHelp = $derived(locked.value ? t("Unlock to remove default paths") : t("Lock to restore default paths"));
   const isLockedDefault = (path: string) => locked.value && folders.defaultFolders.includes(path);
 
-  /** Sets the lists from an answer of the Rust side; an error is only logged. */
+  /** Sets the lists from an answer of the Rust side; an error is shown. */
   function apply(request: Promise<FolderSettings>) {
-    request.then((f) => (folders = f)).catch((error: unknown) => console.error(error));
+    request.then((f) => (folders = f)).catch(showFailure);
   }
 
   async function toggleLock() {

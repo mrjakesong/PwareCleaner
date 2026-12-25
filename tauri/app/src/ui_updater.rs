@@ -816,7 +816,7 @@ fn update_one(app: &tauri::AppHandle, row: Row) {
             Some(cask) => {
                 say_for(Source::Homebrew, &format!("Starting Homebrew update for {name} ({cask})..."));
                 set_status(&row.id, Status::Downloading, 0.0);
-                crate::ui_brew::upgrade(app, Some(cask)).map_err(|e| brew_error_text(&e))
+                crate::ui_brew::upgrade(app, Some(cask), true).map_err(|e| brew_error_text(&e))
             }
             None => Err("No cask".to_string()),
         },
@@ -869,7 +869,8 @@ fn update_one(app: &tauri::AppHandle, row: Row) {
 /// Whether "Update All" may update the app in place (see the module's note).
 fn updatable_in_place(row: &Row, region: &str) -> bool {
     let update = &row.update;
-    if !update.source.is_updatable() || row.status != Status::Idle {
+    // An update that failed is tried again; one that runs is left alone.
+    if !update.source.is_updatable() || !matches!(row.status, Status::Idle | Status::Failed(_)) {
         return false;
     }
     if update.app.is_app_store && update.source != Source::AppStore {

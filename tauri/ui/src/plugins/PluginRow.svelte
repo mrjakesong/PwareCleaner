@@ -2,11 +2,14 @@
      symbol, name, path, category and size, View and Delete; for an audio plug-in, the search
      of related files below the row, whose ticked files Delete removes with it. -->
 <script lang="ts">
+  import { onDestroy, untrack } from "svelte";
   import Symbol from "../lib/Symbol.svelte";
   import CircleCheckbox from "../lib/CircleCheckbox.svelte";
   import MiddleText from "../lib/MiddleText.svelte";
   import { api, type PluginRow, type RelatedFile } from "../lib/api";
   import { t } from "../lib/i18n.svelte";
+  import { confirmedRemoval } from "../lib/removal";
+  import { updateUndoItems } from "../appMenu";
   import { rowLook } from "./pluginList";
 
   let {
@@ -15,6 +18,7 @@
     sizeText,
     formatSize,
     ontoggle,
+    onrelated,
     onremove,
     onremoved,
   }: {
@@ -23,6 +27,8 @@
     sizeText: string;
     formatSize: (size: number) => string;
     ontoggle: () => void;
+    /** The related files ticked, which go with the plug-in when the page removes it. */
+    onrelated: (files: string[]) => void;
     /** Delete without related files: the page removes the plug-in. */
     onremove: () => void;
     /** The plug-in and related files were removed here: the page reads the list again. */
@@ -39,6 +45,14 @@
   let busy = $state(false);
   /** The search running; an earlier one that ends late is ignored. */
   let searchRun = 0;
+
+  // The page is told of the related files ticked while they are shown: its "Delete N Selected"
+  // left them in place, ticked or not.
+  $effect(() => {
+    const files = expanded ? related.filter((f) => relatedSelected.has(f.path)).map((f) => f.path) : [];
+    untrack(() => onrelated(files));
+  });
+  onDestroy(() => onrelated([]));
 
   async function search() {
     const run = ++searchRun;
@@ -88,6 +102,7 @@
       onremove();
       return;
     }
+    if (!(await confirmedRemoval())) return;
     busy = true;
     try {
       const result = await api.removePluginFiles([{ path: plugin.path, category: plugin.category, name: plugin.name }], files);
@@ -109,7 +124,9 @@
 
   /** `deleteRelatedFile`. */
   async function deleteRelated(file: RelatedFile) {
+    if (!(await confirmedRemoval())) return;
     const result = await api.removePluginFiles([], [file.path]);
+    void updateUndoItems();
     if (result.gone.includes(file.path)) {
       related = related.filter((f) => f.path !== file.path);
       const next = new Set(relatedSelected);

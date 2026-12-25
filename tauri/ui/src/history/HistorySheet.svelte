@@ -17,8 +17,13 @@
   let now = $state(Date.now());
   let timer: ReturnType<typeof setInterval> | undefined;
 
+  /** The removals that can be put back: their files are still in the Trash. */
+  const restorable = $derived(records.filter((r) => r.valid));
+  const allSelected = $derived(restorable.length > 0 && restorable.every((r) => selected.has(r.id)));
+
   async function load() {
     records = await api.historyRecords().catch(() => records);
+    selected = new Set(restorable.filter((r) => selected.has(r.id)).map((r) => r.id));
   }
 
   onMount(() => {
@@ -37,24 +42,25 @@
   }
 
   function toggleAll() {
-    selected = selected.size === records.length ? new Set() : new Set(records.map((r) => r.id));
+    selected = allSelected ? new Set() : new Set(restorable.map((r) => r.id));
   }
 
   async function restore() {
     restoring = true;
+    let failure: string | null = null;
     try {
       await api.restoreHistory([...selected]);
-      selected = new Set();
-      afterRestore();
     } catch (error) {
-      console.error("Failed to restore records:", error);
-    } finally {
-      restoring = false;
-      await load();
-      void updateUndoItems();
-      // Closed once nothing remains.
-      if (records.length === 0) close();
+      failure = String(error);
     }
+    restoring = false;
+    // What was put back leaves the list; after a failure, the rest stays ticked.
+    await load();
+    afterRestore();
+    void updateUndoItems();
+    if (failure !== null) await api.showAlert("critical", t("Action Failed"), failure, [t("Okay")]);
+    // Closed once nothing remains.
+    if (records.length === 0) close();
   }
 </script>
 
@@ -96,8 +102,8 @@
   {/snippet}
   {#snippet selectionControls()}
     {#if records.length > 0}
-      <button class="capsule accent" onclick={toggleAll} disabled={restoring}>
-        {selected.size === records.length ? t("Deselect All") : t("Select All")}
+      <button class="capsule accent" onclick={toggleAll} disabled={restoring || restorable.length === 0}>
+        {allSelected ? t("Deselect All") : t("Select All")}
       </button>
     {/if}
   {/snippet}

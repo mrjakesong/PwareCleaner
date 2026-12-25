@@ -67,6 +67,24 @@ pub fn removal_name(app_name: Option<&str>, paths: &[String]) -> String {
     folder_safe(&first.unwrap_or_default())
 }
 
+/// The paths to move: each once, without those inside another one of the list, which go to
+/// the Trash with it (a folder and what it holds ticked together in File Search: the folder
+/// was moved, then what it held was no longer found and the removal counted as failed). The
+/// order is kept: the first item names the removal.
+pub fn without_nested(paths: Vec<&String>) -> Vec<&String> {
+    let whole = |p: &str| p.trim_end_matches('/').to_string();
+    let all: HashSet<String> = paths.iter().map(|p| whole(p)).collect();
+    let mut seen = HashSet::new();
+    paths
+        .into_iter()
+        .filter(|path| {
+            let path = whole(path);
+            let nested = path.match_indices('/').any(|(end, _)| end > 0 && all.contains(&path[..end]));
+            !nested && seen.insert(path)
+        })
+        .collect()
+}
+
 /// Lays out the removal of `paths` in `trash`. `exists` tells whether a path is taken.
 ///
 /// Two items with the same name get `name`, `name-1`, `name-2`… Every name given is
@@ -86,7 +104,7 @@ pub fn plan_removal(
     let bundle_folder = format!("{trash}/{name}_{}", timestamp(now));
     let mut taken: HashSet<String> = HashSet::new();
     let mut pairs = Vec::new();
-    for original in valid {
+    for original in without_nested(valid) {
         let base = original.trim_end_matches('/').rsplit('/').next().unwrap_or(original).to_string();
         let mut candidate = base.clone();
         let mut count = 0;
@@ -177,6 +195,19 @@ mod tests {
         let taken = format!("{}/b", plan(&[], &|_| false).bundle_folder);
         let p = plan(&["/x/b"], &|path| path == taken);
         assert!(p.pairs[0].trashed.ends_with("/b-1"), "a name already in the folder is not taken");
+    }
+
+    #[test]
+    fn what_a_removed_folder_holds_goes_with_it() {
+        let p = plan(&["/x/folder/a", "/x/folder", "/x/folder/sub/b", "/x/folder2/c", "/x/folder", "/x/folder/"], &|_| false);
+        let originals: Vec<&str> = p.pairs.iter().map(|f| f.original.as_str()).collect();
+        assert_eq!(originals, ["/x/folder", "/x/folder2/c"], "each once, in the order given");
+        assert!(p.blocked.is_empty());
+        // A folder that is refused takes nothing with it.
+        let p = plan(&["/Users/a/Library", "/Users/a/Library/Caches/x"], &|_| false);
+        assert_eq!(p.blocked, ["/Users/a/Library"]);
+        assert_eq!(p.pairs.len(), 1);
+        assert_eq!(p.pairs[0].original, "/Users/a/Library/Caches/x");
     }
 
     #[test]

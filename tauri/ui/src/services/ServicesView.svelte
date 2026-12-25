@@ -7,6 +7,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import Symbol from "../lib/Symbol.svelte";
   import { api, type ServiceRow } from "../lib/api";
+  import { showFailure } from "../lib/failure";
   import { language, t } from "../lib/i18n.svelte";
   import { popupBelow } from "../lib/menu";
   import { pref } from "../lib/prefs.svelte";
@@ -47,7 +48,7 @@
       const found = rows.filter((r) => r.orphanReason !== null && !r.label.startsWith("com.apple."));
       if (found.length > 0) consoleLine("Services", `⚠️ ${found.length} orphaned service(s): ${found.map((r) => r.label).join(", ")}`);
     } catch (error) {
-      console.error(error);
+      await showFailure(error);
     } finally {
       loading = false;
       busy = new Set();
@@ -128,7 +129,7 @@
       if (choice !== 0) return;
       await removeServices(items);
     } catch (error) {
-      console.error(error);
+      await showFailure(error);
     } finally {
       removingOrphans = false;
     }
@@ -153,7 +154,7 @@
     try {
       await removeServices([row]);
     } catch (error) {
-      console.error(error);
+      await showFailure(error);
     }
     void refresh();
   }

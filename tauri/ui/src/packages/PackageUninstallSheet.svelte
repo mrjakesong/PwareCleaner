@@ -35,7 +35,17 @@
 
   const all = $derived(files ?? []);
   const visible = $derived(filterFiles(all, search, language()));
-  const allSelected = $derived(selected.size === all.length);
+  const allSelected = $derived(visible.length > 0 && visible.every((f) => selected.has(f)));
+
+  /** Select or Deselect All: the files the filter shows; those it hides keep their box. */
+  function toggleAll() {
+    const next = new Set(selected);
+    for (const file of visible) {
+      if (allSelected) next.delete(file);
+      else next.add(file);
+    }
+    selected = next;
+  }
 
   function toggle(file: string) {
     const next = new Set(selected);
@@ -109,7 +119,7 @@
     </div>
   {/snippet}
   {#snippet selectionControls()}
-    <button class="accent" disabled={all.length === 0} onclick={() => (selected = allSelected ? new Set() : new Set(all))}>
+    <button class="accent" disabled={visible.length === 0} onclick={toggleAll}>
       {allSelected ? t("Deselect All") : t("Select All")}
     </button>
   {/snippet}

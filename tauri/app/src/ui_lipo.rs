@@ -42,7 +42,7 @@ pub struct LipoApp {
 pub struct LipoDone {
     pre: i64,
     post: i64,
-    /// "App: reason" for each app that could not be thinned.
+    /// "App: reason" for each app that could not be thinned, or whose translations stayed.
     failures: Vec<String>,
 }
 
@@ -116,6 +116,7 @@ pub async fn lipo_apps(app: tauri::AppHandle, apps: Vec<LipoApp>, prune: bool) -
                     crate::ui_history::removed(&app, &removed);
                     if let Some(error) = removed.error {
                         pware_helper::log(&format!("Lipo: translations of {}: {error}", item.path));
+                        done.failures.push(format!("{}: {error}", item.name));
                     }
                 }
             }

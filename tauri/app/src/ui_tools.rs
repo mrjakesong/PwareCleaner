@@ -82,8 +82,8 @@ pub async fn bundle_files(app: tauri::AppHandle, app_name: String, paths: Vec<St
     tauri::async_runtime::spawn_blocking(move || {
         let entries: Vec<(String, String)> = paths.iter().filter_map(|p| archive_path(p).map(|a| (p.clone(), a))).collect();
         if entries.is_empty() {
-            pware_helper::log("No valid paths provided.");
-            return Ok(());
+            // Nothing ticked lies in /Users or /Applications.
+            return Err("No valid paths provided.".to_string());
         }
         let name = format!("Bundle-{app_name}.tar");
         let destination = on_main(&app, move |mtm| {
