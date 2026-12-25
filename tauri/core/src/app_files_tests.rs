@@ -230,6 +230,19 @@ fn spotlight_strict_keeps_exact_names_only() {
     assert_eq!(spotlight_results(results, &app, Sensitivity::Enhanced).len(), 4);
 }
 
+/// Spotlight gives its results in an order that changes: past the limit, the folder that holds
+/// them all was in the list one time out of two, and its content in its place the other time.
+#[test]
+fn the_same_spotlight_results_are_kept_whatever_their_order() {
+    let app = SearchedApp { app_name: "Viewer Pro".into(), bundle_identifier: "com.example.ViewerPro".into(), ..Default::default() };
+    let mut results: Vec<String> = (0..2 * SPOTLIGHT_RESULT_LIMIT).map(|i| format!("/Users/me/viewer-src/target/{i}.o")).collect();
+    results.push("/Users/me/viewer-src".into());
+    let kept = spotlight_results(results.clone(), &app, Sensitivity::Deep);
+    assert_eq!((kept.len(), kept[0].as_str()), (SPOTLIGHT_RESULT_LIMIT, "/Users/me/viewer-src"));
+    results.reverse();
+    assert_eq!(spotlight_results(results, &app, Sensitivity::Deep), kept);
+}
+
 #[test]
 fn spotlight_only_results_in_another_app_folder_are_loose() {
     let home = Home::new("loose");

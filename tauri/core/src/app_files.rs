@@ -1075,7 +1075,9 @@ fn escape(value: &str) -> String {
 pub const SPOTLIGHT_RESULT_LIMIT: usize = 500;
 
 /// The Spotlight results kept: in Strict, those whose own name is the app's name or bundle
-/// identifier (in `match_format`); at most `SPOTLIGHT_RESULT_LIMIT`.
+/// identifier (in `match_format`); at most `SPOTLIGHT_RESULT_LIMIT`, the least deep first: the
+/// order of Spotlight changes from one search to the next, and with it the files kept. A folder
+/// comes before what is in it, which it then stands for in the list.
 pub fn spotlight_results(results: Vec<String>, app: &SearchedApp, sensitivity: Sensitivity) -> Vec<String> {
     let mut results = results;
     if sensitivity == Sensitivity::Strict {
@@ -1086,6 +1088,7 @@ pub fn spotlight_results(results: Vec<String>, app: &SearchedApp, sensitivity: S
             own == name || own == id
         });
     }
+    results.sort_by_cached_key(|p| (p.matches('/').count(), p.clone()));
     results.truncate(SPOTLIGHT_RESULT_LIMIT);
     results
 }
