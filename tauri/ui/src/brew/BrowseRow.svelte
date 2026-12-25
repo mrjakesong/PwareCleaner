@@ -13,7 +13,7 @@
   let { row, sizeText, oninfo }: { row: BrowseRow; sizeText: string | null; oninfo: () => void } = $props();
 
   const installed = $derived(installedPackage(row.name, row.isCask));
-  const versions = $derived(installed ? outdatedVersions(row.name) : undefined);
+  const versions = $derived(installed ? outdatedVersions(row.name, row.isCask) : undefined);
   const pinned = $derived(!row.isCask && (installed?.isPinned ?? false));
   const busy = $derived(brew.busy[infoKey(row.name, row.isCask)]);
   const appPath = $derived(installed ? (brew.info[infoKey(installed.name, true)]?.appPath ?? null) : null);

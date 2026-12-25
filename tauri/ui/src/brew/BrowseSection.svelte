@@ -71,7 +71,7 @@
     const lang = language();
     if (tab === "installed") {
       const all = [...installedRows.formulae, ...installedRows.casks];
-      const outdated = all.filter((r) => outdatedVersions(r.name) !== undefined && matches(r, query, lang));
+      const outdated = all.filter((r) => outdatedVersions(r.name, r.isCask) !== undefined && matches(r, query, lang));
       const onRequest = new Set(brew.formulae.filter((p) => p.installedOnRequest).map((p) => p.name));
       const formulae = installedRows.formulae.filter((r) => matches(r, query, lang) && (!onlyOnRequest.value || onRequest.has(r.name)));
       const casks = installedRows.casks.filter((r) => matches(r, query, lang));

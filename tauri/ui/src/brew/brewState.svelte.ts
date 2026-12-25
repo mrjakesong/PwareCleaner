@@ -19,9 +19,11 @@ export const brew = $state({
   loadingInstalled: false,
   taps: [] as BrewTap[],
   loadingTaps: false,
-  /** The installed packages with a newer version (`outdatedPackages`); null until checked. */
+  /** The installed packages with a newer version (`outdatedPackages`), by `infoKey`; null until
+   * checked. */
   outdated: null as string[] | null,
-  /** Installed and available versions of the outdated packages, by name (`outdatedPackagesMap`). */
+  /** Installed and available versions of the outdated packages (`outdatedPackagesMap`), by
+   * `infoKey`: by name alone, a formula and a cask of the same name were outdated together. */
   outdatedVersions: {} as Record<string, BrewOutdated>,
   loadingOutdated: false,
   /** What Homebrew offers (`allAvailableFormulae`, `allAvailableCasks`); null until loaded. */
@@ -100,11 +102,11 @@ async function checkOutdated(packages: BrewInstalled[], replacing: string[] | nu
     );
     if (replacing === null && current !== fullCheck) return;
     const next: Record<string, BrewOutdated> = replacing === null ? {} : { ...brew.outdatedVersions };
-    if (replacing !== null) for (const name of replacing) delete next[name];
-    for (const item of found) next[item.name] = item;
+    if (replacing !== null) for (const name of replacing) for (const cask of [false, true]) delete next[infoKey(name, cask)];
+    for (const item of found) next[infoKey(item.name, item.isCask)] = item;
     // Only what is still installed.
-    const installed = new Set([...brew.formulae, ...brew.casks].map((p) => p.name));
-    for (const name of Object.keys(next)) if (!installed.has(name)) delete next[name];
+    const installed = new Set([...brew.formulae, ...brew.casks].map((p) => infoKey(p.name, p.isCask)));
+    for (const key of Object.keys(next)) if (!installed.has(key)) delete next[key];
     brew.outdatedVersions = next;
     brew.outdated = Object.keys(next);
   } catch (error) {
@@ -256,8 +258,8 @@ export function installedPackage(name: string, cask: boolean): BrewInstalled | u
 }
 
 /** The versions of an outdated package. */
-export function outdatedVersions(name: string): BrewOutdated | undefined {
-  return brew.outdatedVersions[name] ?? brew.outdatedVersions[shortName(name)];
+export function outdatedVersions(name: string, cask: boolean): BrewOutdated | undefined {
+  return brew.outdatedVersions[infoKey(name, cask)] ?? brew.outdatedVersions[infoKey(shortName(name), cask)];
 }
 
 function setBusy(name: string, cask: boolean, state: "installing" | "uninstalling" | null) {

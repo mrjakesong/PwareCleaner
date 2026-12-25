@@ -128,12 +128,13 @@
   /** Folders shown are measured, twenty at a time (`SizeCell`). */
   const asked = new Set<string>();
   async function measure(paths: string[]) {
+    const search = run;
     const fresh = paths.filter((p) => !asked.has(p));
     fresh.forEach((p) => asked.add(p));
     for (let index = 0; index < fresh.length; index += 20) {
       const chunk = fresh.slice(index, index + 20);
       const found = await api.itemSizes(chunk).catch(() => null);
-      if (!found) return;
+      if (!found || search !== run) return;
       const next = new Map(folderSizes);
       chunk.forEach((p, i) => next.set(p, found[i] ?? 0));
       folderSizes = next;
@@ -145,6 +146,9 @@
     run = Date.now();
     all = [];
     selected = new Set();
+    // Folders are measured again: a new search showed the sizes of the one before.
+    asked.clear();
+    folderSizes = new Map();
     editingPath = null;
     searching = true;
     hasSearched = true;
