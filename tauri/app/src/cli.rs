@@ -51,14 +51,36 @@ fn with_path(path: Option<String>, command: impl FnOnce(&str) -> i32) -> i32 {
     }
 }
 
+/// What `uninstall-all` removes among the files found, the same selection as the app: the app
+/// bundle itself, even on the Desktop or in Downloads, but no personal folder, no shared
+/// app-group data and no file that may be another app's.
+fn removed_by_uninstall_all(found: &pware_core::app_files::AppFiles, app_path: &str, home: &str) -> Vec<String> {
+    let loose = LooseSpotlightMatches::default();
+    loose.record(&found.loose, &found.confirmed);
+    automatic_selection(&found.paths, app_path, home, &loose).into_iter().collect()
+}
+
 fn list(path: &str) -> i32 {
-    let settings = Settings::load(&searches::home());
+    let home = searches::home();
+    let settings = Settings::load(&home);
     match searches::find_files(path, &settings) {
-        Ok((_, found)) => {
+        Ok((app, found)) => {
             for file in &found.paths {
                 println!("{file}");
             }
             println!("\nFound {} application files.\n", found.paths.len());
+            // The list is the one of the window, where some files are shown unticked. Here
+            // nothing told them apart: said after the list, so that nobody removes by hand a
+            // file that may be another app's.
+            let removed = removed_by_uninstall_all(&found, &app.path, &home);
+            let kept: Vec<&String> = found.paths.iter().filter(|f| !removed.contains(*f)).collect();
+            if !kept.is_empty() {
+                println!("Left in place by uninstall-all (personal folder, shared app-group data, or a file that may be another app's):\n");
+                for file in kept {
+                    println!("{file}");
+                }
+                println!();
+            }
             0
         }
         Err(_) => {
@@ -150,11 +172,7 @@ fn uninstall(path: &str, force: bool, all: bool) -> i32 {
     let to_remove: Vec<String> = match &found {
         None => vec![app.path.clone()],
         Some(found) => {
-            // Same selection as the app: the app bundle itself, even on the Desktop or in
-            // Downloads, but no personal folder and no shared app-group data.
-            let loose = LooseSpotlightMatches::default();
-            loose.record(&found.loose, &found.confirmed);
-            let selection: Vec<String> = automatic_selection(&found.paths, &app.path, &home, &loose).into_iter().collect();
+            let selection = removed_by_uninstall_all(found, &app.path, &home);
             // Only what would be removed can ask for sudo: a protected file that is skipped
             // anyway refused the whole command.
             let protected = protected_without_helper(&selection);
