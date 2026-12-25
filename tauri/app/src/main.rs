@@ -81,6 +81,8 @@ mod sound;
 mod services;
 
 fn main() {
+    #[cfg(target_os = "macos")]
+    cli::leave_the_link();
     // Command line mode, for testing without the window: `PwareCleaner --test <action>`.
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("--test") {
