@@ -58,8 +58,14 @@ pub fn run(args: &[String]) -> i32 {
     let flag = |name: &str| args.iter().skip(1).any(|a| a == name);
     let argument = || args.iter().skip(1).find(|a| !a.starts_with("--")).cloned();
     match args.first().map(String::as_str) {
-        Some("list") => with_path(argument(), list),
-        Some("list-orphaned") => list_orphaned(),
+        Some("list") => {
+            ends_with_its_reader();
+            with_path(argument(), list)
+        }
+        Some("list-orphaned") => {
+            ends_with_its_reader();
+            list_orphaned()
+        }
         Some("uninstall") => with_path(argument(), |p| uninstall(p, flag("--force"), false)),
         Some("uninstall-all") => with_path(argument(), |p| uninstall(p, flag("--force"), true)),
         Some("remove-orphaned") => remove_orphaned(flag("--yes")),
@@ -77,6 +83,13 @@ pub fn run(args: &[String]) -> i32 {
             64
         }
     }
+}
+
+/// `list … | head` ends quietly when `head` has read enough, as any command does: Rust ignores
+/// that signal, and the next line printed ended in a crash message. Only for the commands that
+/// remove nothing: the others are not cut short.
+fn ends_with_its_reader() {
+    unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
 }
 
 fn with_path(path: Option<String>, command: impl FnOnce(&str) -> i32) -> i32 {
