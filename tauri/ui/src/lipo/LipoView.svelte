@@ -214,7 +214,7 @@
   </button>
 </div>
 
-<div class="view" class:dimmed={infoSidebar}>
+<div class={["view", { dimmed: infoSidebar }]}>
   <div class="search control-capsule">
     <span class="secondary"><Symbol name="magnifyingglass" size={13} /></span>
     <input bind:value={search} placeholder={t("Search...")} spellcheck="false" aria-label={t("Search...")} />
@@ -236,7 +236,7 @@
         <span class="monospaced-digits">{t("Updated %@", relativeTime(lastRefresh, now, language()))}</span>
       {/if}
     </div>
-    <div class="scroll" class:no-indicators={!scrollIndicators.value}>
+    <div class={["scroll", { "no-indicators": !scrollIndicators.value }]}>
       {#each visible as app (app.path)}
         <LipoRow
           {app}

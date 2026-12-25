@@ -147,7 +147,7 @@
   ]);
 </script>
 
-<div class="scroll" class:no-indicators={!scrollIndicators.value}>
+<div class={["scroll", { "no-indicators": !scrollIndicators.value }]}>
   <section>
     <div class="line">
       <div class="titles">
@@ -260,7 +260,7 @@
       {#each statistics as item, index (item.title)}
         {#if index > 0}<span class="divider"></span>{/if}
         <div class="statistic">
-          <span class="value monospaced-digits" class:orange={item.orange}>{item.value}</span>
+          <span class={["value monospaced-digits", { orange: item.orange }]}>{item.value}</span>
           <span class="caption">{t(item.title)}</span>
         </div>
       {/each}

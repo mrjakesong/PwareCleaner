@@ -149,7 +149,7 @@
   </button>
 </div>
 
-<div class="layout" class:dimmed={panel}>
+<div class={["layout", { dimmed: panel }]}>
   <div class="sidebar" style:width="{sidebarWidth.value}px">
     <div class="glass">
       {#if rows.length === 0}
@@ -174,9 +174,9 @@
         {#if search !== "" && filtered.length === 0}
           <p class="callout secondary no-results">{t("No matching apps")}</p>
         {/if}
-        <div class="list" class:no-indicators={!scrollIndicators.value}>
+        <div class={["list", { "no-indicators": !scrollIndicators.value }]}>
           {#snippet section(category: Category & { items: Row[] }, top: boolean)}
-            <div class="section" class:spaced={!top}>
+            <div class={["section", { spaced: !top }]}>
               <div class="section-header">
                 <SectionHeader title={category.title} count={category.items.length} ontoggle={() => toggleCategory(category.title)} />
                 {#if category.scanning}<span class="spinner tiny" role="progressbar"></span>{/if}

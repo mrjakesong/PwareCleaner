@@ -20,13 +20,13 @@
   let collapsed = $state<Record<string, boolean>>({});
 </script>
 
-<div class="scroll" class:hide-indicators={!getPref("settings.interface.scrollIndicators")}>
+<div class={["scroll", { "hide-indicators": !getPref("settings.interface.scrollIndicators") }]}>
   {#each sections as section, index (section.title)}
-    <div class="section" class:grid class:spaced={!grid && index > 0}>
+    <div class={["section", { grid, spaced: !grid && index > 0 }]}>
       <SectionHeader title={section.title} count={section.apps.length} ontoggle={() => (collapsed[section.title] = !collapsed[section.title])} />
       {#if !collapsed[section.title]}
         {#if grid}
-          {@const max = Math.min(columns, section.apps.length)}
+          {const max = $derived(Math.min(columns, section.apps.length))}
           <div class="grid-items" style:max-width="{max * 120 + (max - 1) * 5 + 10}px">
             {#each section.apps as app (app.path)}
               <GridAppItem {app} />

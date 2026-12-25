@@ -35,7 +35,7 @@
       <p class="caption">{t("Add a tap to get started")}</p>
     </div>
   {:else}
-    <div class="scroll" class:no-indicators={!scrollIndicators.value}>
+    <div class={["scroll", { "no-indicators": !scrollIndicators.value }]}>
       {#each brew.taps as tap (tap.name)}
         <TapRow {tap} />
       {/each}

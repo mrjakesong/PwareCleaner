@@ -194,13 +194,13 @@
         {/snippet}
         <ul class="pages">
           {#each PAGES as page (page.id)}
-            {@const isHidden = hidden.has(page.id)}
-            {@const isStartup = startupView.value === page.id}
-            {@const locked = !isHidden && (PAGES.length - hidden.size <= 1 || isStartup)}
-            {@const help = isHidden ? t("Show page") : isStartup ? t("Cannot hide active startup page") : t("Hide page")}
-            <li class:faded={isHidden}>
+            {const isHidden = $derived(hidden.has(page.id))}
+            {const isStartup = $derived(startupView.value === page.id)}
+            {const locked = $derived(!isHidden && (PAGES.length - hidden.size <= 1 || isStartup))}
+            {const help = $derived(isHidden ? t("Show page") : isStartup ? t("Cannot hide active startup page") : t("Hide page"))}
+            <li class={{ faded: isHidden }}>
               <button class="choose" onclick={() => setStartup(page.id)} title={t("Set as startup page")}>
-                <span class="radio" class:on={isStartup}>
+                <span class={["radio", { on: isStartup }]}>
                   <Symbol name={isStartup ? "circle.fill" : "circle"} size={13} />
                 </span>
                 <span class="page-icon"><Symbol name={page.icon} size={13} /></span>
@@ -208,8 +208,7 @@
               </button>
               <span class="spacer"></span>
               <button
-                class="eye"
-                class:on={!isHidden}
+                class={["eye", { on: !isHidden }]}
                 disabled={locked}
                 onclick={() => toggleHidden(page.id)}
                 aria-label={help}

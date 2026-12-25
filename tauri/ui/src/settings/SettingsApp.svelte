@@ -85,8 +85,7 @@
       {#each TABS as tab, index (tab.title)}
         <li>
           <button
-            class="item"
-            class:selected={selectedTab.value === index}
+            class={["item", { selected: selectedTab.value === index }]}
             aria-pressed={selectedTab.value === index}
             onclick={() => (selectedTab.value = index)}
           >
@@ -108,7 +107,7 @@
       <button onclick={() => (showPermissions = !showPermissions)}>{t("Permissions").toUpperCase()}</button>
     </div>
   </nav>
-  <main class="detail" class:hide-scrollbars={!scrollIndicators.value}>
+  <main class={["detail", { "hide-scrollbars": !scrollIndicators.value }]}>
     {#if selectedTab.value === 0}
       <GeneralTab />
     {:else if selectedTab.value === 1}

@@ -173,7 +173,7 @@
   }
 </script>
 
-<div class="scroll" class:no-indicators={!scrollIndicators.value}>
+<div class={["scroll", { "no-indicators": !scrollIndicators.value }]}>
   {#if loaded}
     <section>
       <div class="line">
@@ -211,7 +211,7 @@
 
       <div class="actions">
         <span class="subheadline secondary">{t("Actions (applied to all schedules)")}</span>
-        <div class="checks" class:dimmed={!enabled}>
+        <div class={["checks", { dimmed: !enabled }]}>
           {#each [{ key: "update", title: "Update Homebrew", help: "Update Homebrew itself" }, { key: "upgrade", title: "Upgrade Packages", help: "Upgrade currently installed packages" }, { key: "cleanup", title: "Cleanup", help: "Remove orphaned dependencies, old package versions and scrub download cache" }] as const as item (item.key)}
             <label class="check" title={t(item.help)}>
               <CircleCheckbox checked={actions[item.key]} label={t(item.title)} disabled={!enabled} ontoggle={() => toggleAction(item.key)} />
@@ -249,7 +249,7 @@
         <div class="separator"></div>
         <div class="rows">
           {#each rows as row, index (row.id)}
-            {@const original = saved.find((s) => s.id === row.id)}
+            {const original = $derived(saved.find((s) => s.id === row.id))}
             <ScheduleRow
               schedule={row}
               disabled={!enabled}

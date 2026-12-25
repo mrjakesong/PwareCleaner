@@ -211,7 +211,7 @@
       {/if}
     </div>
 
-    <div class="scroll" class:no-indicators={!scrollIndicators.value}>
+    <div class={["scroll", { "no-indicators": !scrollIndicators.value }]}>
       {#each groups as [category, list] (category)}
         <section class="group">
           <button class="group-header" onclick={() => toggleCollapsed(category)} aria-expanded={!collapsed.has(category)}>

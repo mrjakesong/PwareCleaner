@@ -165,7 +165,7 @@
         {/if}
         <span class="spacer"></span>
         {#if row.status.kind !== "idle"}
-          <span class="status caption" class:green={row.status.kind === "completed"} class:red={row.status.kind === "failed"}>
+          <span class={["status caption", { green: row.status.kind === "completed", red: row.status.kind === "failed" }]}>
             {statusText(row.status)}
             {#if row.status.kind !== "completed" && row.status.kind !== "failed"}
               <span class="ring" style:--progress={row.progress}></span>
@@ -199,7 +199,7 @@
   {:else}
     {#if notes}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (links only) -->
-      <div class="notes" class:no-indicators={!scrollIndicators.value} onclick={clickNotes}>
+      <div class={["notes", { "no-indicators": !scrollIndicators.value }]} onclick={clickNotes}>
         {#if "html" in notes}
           <div class="html">{@html notes.html}</div>
         {:else}

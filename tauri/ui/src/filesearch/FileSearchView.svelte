@@ -410,7 +410,7 @@
         <span>{t(searchTypeOption.title)}</span>
         <Symbol name="chevron.down" size={9} />
       </button>
-      <label class:disabled={searchType === "filesOnly"}>
+      <label class={{ disabled: searchType === "filesOnly" }}>
         <input type="checkbox" bind:checked={includeSubfolders} disabled={searchType === "filesOnly"} />
         {t("Include subfolders")}
       </label>

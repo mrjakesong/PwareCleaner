@@ -42,7 +42,7 @@
     <div class="divider"></div>
     <div class="content">{@render content()}</div>
     <div class="divider"></div>
-    <div class="bottom" class:centered={!selectionControls}>
+    <div class={["bottom", { centered: !selectionControls }]}>
       {#if selectionControls}
         {@render selectionControls()}
         <span class="spacer"></span>

@@ -185,7 +185,7 @@
         <button
           role="tab"
           aria-selected={tab === id}
-          class:selected={tab === id}
+          class={{ selected: tab === id }}
           onclick={() => {
             if (tab !== id) query = "";
             tab = id;
@@ -216,16 +216,15 @@
       <p class="caption selectable">{brew.availableError}</p>
     </div>
   {:else}
-    <div class="scroll" class:no-indicators={!scrollIndicators.value} bind:this={scroller}>
+    <div class={["scroll", { "no-indicators": !scrollIndicators.value }]} bind:this={scroller}>
       {#each shown as entry (entry.kind === "header" ? `h:${entry.group.category}` : `r:${entry.category}:${entry.row.name}`)}
         {#if entry.kind === "header"}
-          {@const group = entry.group}
-          {@const info = CATEGORIES[group.category]}
+          {const group = $derived(entry.group)}
+          {const info = $derived(CATEGORIES[group.category])}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the chevron button folds it from the keyboard) -->
-          <div class="header" class:first={entry.first} onclick={() => toggle(group)}>
+          <div class={["header", { first: entry.first }]} onclick={() => toggle(group)}>
             <button
-              class="chevron"
-              class:hidden={group.rows.length === 0}
+              class={["chevron", { hidden: group.rows.length === 0 }]}
               aria-label={t(info.title)}
               aria-expanded={!collapsed[tab].has(group.category)}
               onclick={(event) => {
@@ -258,7 +257,7 @@
             {/if}
             <span class="spacer"></span>
             {#if group.sort !== null}
-              {@const option = sortOf(group)}
+              {const option = $derived(sortOf(group))}
               <button class="sort caption" title={t("Sort by %@", t(option.title))} onclick={(event) => showSorts(event, group)}>
                 <Symbol name={option.icon} size={10} />
                 {t(option.title)}
@@ -284,7 +283,7 @@
 </div>
 
 {#if selected}
-  {@const row = selected}
+  {const row = $derived(selected)}
   <DetailsDrawer {row} onclose={() => (selected = null)} />
 {/if}
 

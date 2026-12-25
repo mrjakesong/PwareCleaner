@@ -133,7 +133,7 @@
         <span class="label"><Symbol name="mug" size={10} /> Homebrew</span>
         <span class="spacer"></span>
         <button
-          class:orange={sources.homebrew.showAutoUpdates}
+          class={{ orange: sources.homebrew.showAutoUpdates }}
           title={sources.homebrew.showAutoUpdates ? t("Hide auto-updating apps from Homebrew") : t("Show auto-updating apps in Homebrew")}
           aria-label={sources.homebrew.showAutoUpdates ? t("Hide auto-updating apps from Homebrew") : t("Show auto-updating apps in Homebrew")}
           onclick={toggleAutoUpdates}
@@ -146,7 +146,7 @@
         <span class="label"><Symbol name="sparkles" size={10} /> Sparkle</span>
         <span class="spacer"></span>
         <button
-          class:green={sources.sparkle.includePreReleases}
+          class={{ green: sources.sparkle.includePreReleases }}
           title={sources.sparkle.includePreReleases ? t("Disable pre-releases") : t("Enable pre-releases")}
           aria-label={sources.sparkle.includePreReleases ? t("Disable pre-releases") : t("Enable pre-releases")}
           onclick={togglePreReleases}

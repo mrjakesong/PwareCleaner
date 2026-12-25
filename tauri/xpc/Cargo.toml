@@ -8,4 +8,4 @@ description = "Minimal bindings to libxpc and to the code signing APIs, shared b
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6.2"
 core-foundation = "0.10.1"
-libc = "0.2.191"
+libc = "0.2.192"

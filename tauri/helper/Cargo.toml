@@ -5,10 +5,12 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
-libc = "0.2.191"
-pware-xpc = { version = "1.0.0", path = "../xpc" }
+libc = "0.2.192"
 pware-core = { version = "1.0.0", path = "../core" }
-plist = "1.10.5"
+plist = "1.11.0"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+pware-xpc = { version = "1.0.0", path = "../xpc" }
 
 [lib]
 name = "pware_helper"

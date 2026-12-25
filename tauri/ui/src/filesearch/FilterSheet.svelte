@@ -151,15 +151,16 @@
         </label>
       {/if}
     {:else if !(kind === "comment" && mode === "isEmpty")}
-      {@const placeholder =
+      {const placeholder = $derived(
         kind === "extension"
           ? t("Extensions (comma-separated, e.g., jpg,png,pdf)")
           : kind === "tags"
             ? mode === "hasAnyOfTags" || mode === "hasAllOfTags"
               ? t("Tag names (comma-separated)")
               : t("Tag name")
-            : t("Value")}
-      <input bind:this={field} bind:value class:invalid={!regexValid} {placeholder} aria-label={placeholder} aria-invalid={!regexValid} spellcheck="false" />
+            : t("Value"),
+      )}
+      <input bind:this={field} bind:value class={{ invalid: !regexValid }} {placeholder} aria-label={placeholder} aria-invalid={!regexValid} spellcheck="false" />
     {/if}
 
     <div class="buttons">

@@ -203,9 +203,9 @@
           {t("All valid package files from the BOM list have been removed. You may Forget this package.")}
         </p>
       {:else}
-        <div class="bom-files" class:no-indicators={!scrollIndicators}>
+        <div class={["bom-files", { "no-indicators": !scrollIndicators }]}>
           {#each files as file, index (file)}
-            <div class="bom-file" class:odd={index % 2 === 1}>
+            <div class={["bom-file", { odd: index % 2 === 1 }]}>
               <span class="secondary"><Symbol name="doc.text" size={10} /></span>
               <span class="caption file-path"><MiddleText text={file} /></span>
               <button class="blue small" title={t("Show file in Finder")} onclick={() => void api.revealInFinder(file)}>{t("View")}</button>

@@ -19,21 +19,20 @@
 </script>
 
 <button
-  class="row"
-  class:filled={selected && !glass}
+  class={["row", { filled: selected && !glass }]}
   onclick={onselect}
   onmouseenter={() => (hovered = true)}
   onmouseleave={() => (hovered = false)}
 >
   <img src={iconURL(row.app.path, 30)} alt="" width="30" height="30" />
   <span class="texts">
-    <span class="name" class:big={selected}>{row.app.appName}</span>
+    <span class={["name", { big: selected }]}>{row.app.appName}</span>
     <span class="version">
       {#each pieces as piece, index (index)}<span class={piece.tone}>{piece.text}</span>{/each}
     </span>
   </span>
   {#if hovered || selected}
-    <span class="marker" class:on={selected}>
+    <span class={["marker", { on: selected }]}>
       {#if selected}<Symbol name="xmark" size={10} weight="medium" />{/if}
     </span>
   {/if}

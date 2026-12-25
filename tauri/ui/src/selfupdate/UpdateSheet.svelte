@@ -63,9 +63,9 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-label={title} style:width="{hasUpdate ? 600 : 500}px" style:height="{hasUpdate ? 350 : 200}px">
     <div class="header">
       <span class="version">{t("Installed: v%@", state.current)}</span>
-      <span class="title" class:large={!hasUpdate}>{title}</span>
+      <span class={["title", { large: !hasUpdate }]}>{title}</span>
       <!-- Without any release, the Swift app showed "GitHub: v" with no number. -->
-      <span class="version" class:hidden={!latest}>{latest ? t("GitHub: v%@", githubVersion) : ""}</span>
+      <span class={["version", { hidden: !latest }]}>{latest ? t("GitHub: v%@", githubVersion) : ""}</span>
     </div>
     <div class="divider"></div>
 

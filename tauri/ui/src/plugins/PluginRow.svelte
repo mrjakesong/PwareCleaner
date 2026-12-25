@@ -201,8 +201,7 @@
             {#each related as file (file.path)}
               <div class="related-row">
                 <button
-                  class="related-check"
-                  class:checked={relatedSelected.has(file.path)}
+                  class={["related-check", { checked: relatedSelected.has(file.path) }]}
                   role="checkbox"
                   aria-checked={relatedSelected.has(file.path)}
                   aria-label={file.name}

@@ -5,7 +5,7 @@
 
 <button class="header" onclick={ontoggle}>
   <span class="title">{title}</span>
-  <span class="count monospaced-digits" class:wide={count > 99}>{count}</span>
+  <span class={["count monospaced-digits", { wide: count > 99 }]}>{count}</span>
 </button>
 
 <style>

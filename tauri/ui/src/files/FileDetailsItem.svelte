@@ -38,7 +38,7 @@
 </script>
 
 <div class="item" role="listitem" oncontextmenu={showMenu}>
-  <span class="box" class:disabled={file.inTrash}>
+  <span class={["box", { disabled: file.inTrash }]}>
     <CircleCheckbox checked={selected} label={file.name} ontoggle={() => !file.inTrash && ontoggle()} />
   </span>
 

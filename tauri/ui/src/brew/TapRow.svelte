@@ -54,7 +54,7 @@
 
 <div class="row">
   <div class="main">
-    <span class="icon" class:official={tap.isOfficial}>
+    <span class={["icon", { official: tap.isOfficial }]}>
       <Symbol name={tap.isOfficial ? "mug" : "point.3.filled.connected.trianglepath.dotted"} size={18} weight="medium" />
     </span>
     <div class="details">
@@ -99,7 +99,7 @@
           {/each}
         {/if}
         {#if casks.length > 0}
-          <span class="caption strong" class:after={formulae.length > 0}>{t("Casks (%lld)", casks.length)}</span>
+          <span class={["caption strong", { after: formulae.length > 0 }]}>{t("Casks (%lld)", casks.length)}</span>
           {#each casks as name (name)}
             <TapPackageRow tapName={tap.name} packageName={name} isCask={true} />
           {/each}

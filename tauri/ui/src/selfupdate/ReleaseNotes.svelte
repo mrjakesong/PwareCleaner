@@ -13,14 +13,11 @@
 </script>
 
 {#snippet text(pieces: Piece[])}
-  {#each pieces as piece, i (i)}{#if piece.link}{@const link = piece.link}<button
-        class="link"
-        class:bold={piece.bold}
-        class:italic={piece.italic}
-        class:code={piece.code}
+  {#each pieces as piece, i (i)}{#if piece.link}{const link = $derived(piece.link)}<button
+        class={["link", { bold: piece.bold, italic: piece.italic, code: piece.code }]}
         title={link}
         onclick={() => void api.openPath(link)}>{piece.text}</button
-      >{:else}<span class:bold={piece.bold} class:italic={piece.italic} class:code={piece.code}>{piece.text}</span>{/if}{/each}
+      >{:else}<span class={{ bold: piece.bold, italic: piece.italic, code: piece.code }}>{piece.text}</span>{/if}{/each}
 {/snippet}
 
 <div class="notes">

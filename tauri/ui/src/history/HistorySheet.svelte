@@ -76,13 +76,13 @@
         <p class="caption info">{t("Restore previously deleted files from trash (last 10 operations)")}</p>
         <div class="records">
           {#each records as record, index (record.id)}
-            <div class="record" class:selected={selected.has(record.id)}>
-              <span class:disabled={!record.valid}>
+            <div class={["record", { selected: selected.has(record.id) }]}>
+              <span class={{ disabled: !record.valid }}>
                 <CircleCheckbox checked={selected.has(record.id)} label={record.appName} ontoggle={() => record.valid && toggle(record.id)} />
               </span>
               <div class="text">
                 <div class="line">
-                  <span class="name" class:invalid={!record.valid}>{record.appName}</span>
+                  <span class={["name", { invalid: !record.valid }]}>{record.appName}</span>
                   <span class="caption">{relativeTime(record.timestamp * 1000, now, language())}</span>
                 </div>
                 <div class="line start">

@@ -81,7 +81,7 @@
     </div>
   </GroupBox>
 
-  <div class:disabled={!helper.installed}>
+  <div class={{ disabled: !helper.installed }}>
     <GroupBox title={t("Helper Playground")}>
       <div class="playground">
         <!-- The helper runs no shell command: this only asks it who it runs as. -->

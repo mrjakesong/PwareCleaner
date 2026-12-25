@@ -32,11 +32,10 @@
   <div class="stack">
     {#if appState.volumes && appState.volumes.length > 0}
       {#each appState.volumes as volume, index (volume.path)}
-        {@const offset = index - selected}
+        {const offset = $derived(index - selected)}
         {#if Math.abs(offset) <= 1}
           <button
-            class="tile"
-            class:center={offset === 0}
+            class={["tile", { center: offset === 0 }]}
             style:transform={offset === 0
               ? "none"
               : `translateY(${offset * 100}px) perspective(700px) rotateX(${offset > 0 ? -35 : 35}deg) scale(0.95)`}

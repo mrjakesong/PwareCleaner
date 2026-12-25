@@ -7,9 +7,9 @@ description = "What only macOS can tell PwareCleaner: Spotlight, code signatures
 
 [dependencies]
 pware-core = { path = "../core" }
-plist = "1.10.5"
+plist = "1.11.0"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10.1"
 core-foundation-sys = "0.8.7"
-libc = "0.2.191"
+libc = "0.2.192"

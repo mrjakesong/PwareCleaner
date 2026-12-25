@@ -124,10 +124,9 @@
         <div class="divider"></div>
         <div class="list">
           {#each visible as item, index (item.code)}
-            <div class="row" class:odd={index % 2 === 1}>
+            <div class={["row", { odd: index % 2 === 1 }]}>
               <button
-                class="check"
-                class:checked={selected.has(item.code)}
+                class={["check", { checked: selected.has(item.code) }]}
                 role="checkbox"
                 aria-checked={selected.has(item.code)}
                 aria-label={item.displayName}
