@@ -6,7 +6,8 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2_foundation::{
     NSArray, NSNumber, NSString, NSURLVolumeAvailableCapacityForImportantUsageKey, NSURLVolumeAvailableCapacityKey,
-    NSURLVolumeIsEjectableKey, NSURLVolumeIsRemovableKey, NSURLVolumeNameKey, NSURLVolumeTotalCapacityKey, NSURL,
+    NSURLVolumeIsBrowsableKey, NSURLVolumeIsEjectableKey, NSURLVolumeIsRemovableKey, NSURLVolumeNameKey,
+    NSURLVolumeTotalCapacityKey, NSURL,
 };
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -77,6 +78,17 @@ fn volume(path: &str, display_name: Option<&str>) -> Option<Volume> {
     }
 }
 
+/// The volume is one the Finder shows. A volume mounted with `nobrowse` is not: macOS mounts
+/// some of its own that way under /Volumes (seen on a Mac: Recovery), and offering to eject
+/// them here would be a trap. A volume that does not say is shown, as before.
+fn is_browsable(path: &str) -> bool {
+    let url = NSURL::fileURLWithPath(&NSString::from_str(path));
+    let keys = unsafe { NSArray::from_slice(&[NSURLVolumeIsBrowsableKey]) };
+    let Ok(values) = url.resourceValuesForKeys_error(&keys) else { return true };
+    let browsable = unsafe { values.objectForKey(NSURLVolumeIsBrowsableKey) };
+    browsable.and_then(|v: Retained<AnyObject>| v.downcast::<NSNumber>().ok()).is_none_or(|n| n.boolValue())
+}
+
 fn is_time_machine_volume(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or_default().to_lowercase();
     std::path::Path::new(&format!("{path}/Backups.backupdb")).exists()
@@ -86,8 +98,8 @@ fn is_time_machine_volume(path: &str) -> bool {
         || name.contains("time_machine")
 }
 
-/// The start-up disk, then the volumes of /Volumes (not hidden ones, not the start-up disk
-/// again, not Time Machine backups).
+/// The start-up disk, then the volumes of /Volumes (not hidden ones, not those the Finder
+/// hides, not the start-up disk again, not Time Machine backups).
 #[tauri::command]
 pub async fn volumes() -> Vec<Volume> {
     let mut found: Vec<Volume> = volume("/", None).into_iter().collect();
@@ -98,7 +110,7 @@ pub async fn volumes() -> Vec<Volume> {
     for name in names.iter().filter(|n| !n.starts_with('.')) {
         let path = format!("/Volumes/{name}");
         let resolved = std::fs::canonicalize(&path).map(|p| p.to_string_lossy().into_owned()).unwrap_or(path);
-        if resolved == "/" || is_time_machine_volume(&resolved) {
+        if resolved == "/" || is_time_machine_volume(&resolved) || !is_browsable(&resolved) {
             continue;
         }
         if let Some(v) = volume(&resolved, Some(name)) {
