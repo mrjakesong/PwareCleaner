@@ -251,7 +251,8 @@ fn spotlight_only_results_in_another_app_folder_are_loose() {
     let other = home.file("Library/Application Support/GitKrakenCLI/gk_cli.log");
     let own = home.file("Library/Logs/Viewer Pro.log");
     let found = search.search(&app, &[other.clone(), own.clone()], &[]);
-    assert_eq!(found.loose, [other]);
+    assert_eq!(found.loose, std::slice::from_ref(&other));
+    assert_eq!(found.by_spotlight(), HashSet::from([other.as_str()]));
     assert!(found.confirmed.contains(&own));
     // Found by Spotlight alone: not a guess of the search itself.
     assert!(found.guessed.is_empty(), "{:?}", found.guessed);
@@ -594,6 +595,7 @@ fn a_vendor_folder_shared_with_another_installed_app_is_not_selected() {
     assert!(relative(&home, &found).contains(&"Library/Preferences/com.google.Keystone.Agent.plist".to_string()));
     // The search itself guessed it: it is not shown as found by Spotlight in another app's files.
     assert!(found.guessed.contains(&format!("{}/Library/Preferences/com.google.Keystone.Agent.plist", home.0)), "{:?}", found.guessed);
+    assert!(found.by_spotlight().is_empty(), "{:?}", found.by_spotlight());
     assert!(found.of_other_copy.is_empty(), "{:?}", found.of_other_copy);
 }
 
@@ -796,6 +798,7 @@ fn the_files_of_an_app_are_not_selected_while_another_copy_is_installed() {
         assert!(found.of_other_copy.contains(kept), "{kept}: {:?}", found.of_other_copy);
     }
     assert!(found.guessed.is_empty(), "{:?}", found.guessed);
+    assert!(found.by_spotlight().is_empty(), "{:?}", found.by_spotlight());
 
     // The last copy takes its files with it, as before.
     fs::remove_dir_all(&installed).unwrap();

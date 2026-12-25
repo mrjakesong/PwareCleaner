@@ -163,7 +163,7 @@
 {/snippet}
 
 {#if sheet}
-  <StandardSheet title={t("Adopt %@ with Homebrew", appName)} width={700} height={600} {onclose}>
+  <StandardSheet title={t("Adopt %@ with Homebrew", appName)} width={700} height={600} {onclose} closable={!adopting}>
     {#snippet content()}
       <div class="sheet-content">
         <p class="body secondary">

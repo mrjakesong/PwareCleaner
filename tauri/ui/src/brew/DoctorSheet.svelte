@@ -9,7 +9,7 @@
   const healthy = $derived(output.includes("Your system is ready to brew"));
 
   function keydown(event: KeyboardEvent) {
-    if (event.key === "Escape" || event.key === "Enter") {
+    if (event.key === "Enter") {
       event.preventDefault();
       onclose();
     }

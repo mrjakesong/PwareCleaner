@@ -6,6 +6,7 @@
   import ConsoleButton from "../lib/ConsoleButton.svelte";
   import { onDestroy, onMount, untrack } from "svelte";
   import Symbol from "../lib/Symbol.svelte";
+  import { closesOnEscape } from "../lib/escape";
   import { api, type AppRow, type FileRow, type FilesFound } from "../lib/api";
   import { language, t } from "../lib/i18n.svelte";
   import { getPref, pref } from "../lib/prefs.svelte";
@@ -20,7 +21,7 @@
   import InfoButton from "./InfoButton.svelte";
   import TranslationSheet from "./TranslationSheet.svelte";
   import CaskAdoption from "../updater/CaskAdoption.svelte";
-  import { SORT_OPTIONS, automaticSelection, filterFiles, groupFiles, relativeTime, sortFiles } from "./fileList";
+  import { SORT_OPTIONS, automaticSelection, filterFiles, groupFiles, relativeTime, sizeOf, sortFiles, spotlightGroup } from "./fileList";
 
   let { app }: { app: AppRow } = $props();
 
@@ -37,6 +38,8 @@
   let search = $state("");
   let infoSidebar = $state(getPref("settings.files.showSidebarOnLoad"));
   let collapsed = $state(new Set<string>());
+  /** The files only Spotlight found: folded until asked for, or while nothing else is shown. */
+  let spotlightOpen = $state<boolean | null>(null);
   let lastRefresh = $state<number | null>(null);
   let now = $state(Date.now());
   let trashError = $state<{ noFullDiskAccess: boolean } | null>(null);
@@ -53,19 +56,24 @@
 
   const sortOption = $derived(SORT_OPTIONS.find((o) => o.id === sort.value) ?? SORT_OPTIONS[0]!);
   const sorted = $derived(sortFiles(files, sortOption.id, language()));
-  const filtered = $derived(filterFiles(sorted, search, language()));
+  const matching = $derived(filterFiles(sorted, search, language()));
+  /** The files of the app, then apart what only Spotlight found among other files. */
+  const filtered = $derived(matching.filter((f) => !f.bySpotlight));
+  const bySpotlight = $derived(spotlightGroup(matching.filter((f) => f.bySpotlight)));
+  const spotlightExpanded = $derived(spotlightOpen ?? filtered.length === 0);
   const groups = $derived(groupFiles(filtered));
   /** The ticked files among those shown: the Swift counter put all ticked files over the
    * files shown, so a search could read "9/6". The remove button still says the total. */
   const selectedShown = $derived(filtered.filter((f) => selected.has(f.path)).length);
-  const totalSize = $derived(files.reduce((sum, f) => sum + f.size, 0));
-  const selectedSize = $derived(files.filter((f) => selected.has(f.path)).reduce((sum, f) => sum + f.size, 0));
+  const totalSize = $derived(sizeOf(files.filter((f) => !f.bySpotlight)));
+  const spotlightSize = $derived(sizeOf(files.filter((f) => f.bySpotlight)));
+  const selectedSize = $derived(sizeOf(files.filter((f) => selected.has(f.path))));
   const automatic = $derived(found ? automaticSelection(filtered, found.app.path) : []);
   const allAutomaticSelected = $derived(automatic.every((f) => selected.has(f.path)));
 
   /** Sizes are written by macOS (NSByteCountFormatter), a few at a time. */
   $effect(() => {
-    const wanted = [totalSize, selectedSize, ...groups.map((g) => g.totalSize)].filter((s) => !sizeTexts.has(s));
+    const wanted = [totalSize, spotlightSize, selectedSize, bySpotlight.totalSize, ...groups.map((g) => g.totalSize)].filter((s) => !sizeTexts.has(s));
     if (wanted.length === 0) return;
     api
       .formatSizes(wanted)
@@ -97,8 +105,10 @@
       files = result.files;
       selected = new Set(result.selected);
       lastRefresh = Date.now();
-      const [total] = await api.formatSizes([result.files.reduce((sum, f) => sum + f.size, 0)]).catch(() => [""]);
-      consoleLine("Apps", `✓ Found ${result.files.length} items (${total ?? ""})`);
+      const own = result.files.filter((f) => !f.bySpotlight);
+      const others = result.files.length - own.length;
+      const [total] = await api.formatSizes([sizeOf(own)]).catch(() => [""]);
+      consoleLine("Apps", `✓ Found ${own.length} items (${total ?? ""})${others > 0 ? `, and ${others} other files found by Spotlight` : ""}`);
     } catch (error) {
       loadError = String(error);
     } finally {
@@ -181,6 +191,15 @@
     next.delete(file.path);
     selected = next;
   }
+
+  /** The warning shown the first time. */
+  function closeWarning() {
+    warningShown.value = true;
+    showWarning = false;
+  }
+  $effect(() => {
+    if (showWarning) return closesOnEscape(closeWarning);
+  });
 
   function cycleSort() {
     const index = SORT_OPTIONS.findIndex((o) => o.id === sortOption.id);
@@ -424,6 +443,18 @@
             {/each}
           </div>
         {/if}
+        {#if bySpotlight.files.length > 0}
+          {#if filtered.length > 0}<div class="divider"></div>{/if}
+          <FileCategoryView
+            group={bySpotlight}
+            sizeText={sizeText(bySpotlight.totalSize)}
+            expanded={spotlightExpanded}
+            {selected}
+            ontoggleexpand={() => (spotlightOpen = !spotlightExpanded)}
+            ontoggle={toggle}
+            onunlink={unlink}
+          />
+        {/if}
         <div class="bottom-space"></div>
       </div>
 
@@ -465,6 +496,7 @@
     <FilesSidebar
       app={found.app}
       totalText={sizeText(totalSize)}
+      spotlightText={spotlightSize > 0 ? sizeText(spotlightSize) : null}
       sensitivity={appState.perAppSensitivity[app.path] ?? 0}
       onsensitivity={changeSensitivity}
       onclose={() => (infoSidebar = false)}
@@ -494,14 +526,7 @@
       <h3 id="files-warning-title">{t("Important")}</h3>
       <div class="sheet-divider"></div>
       <p>{t("Always confirm the files marked for removal. In rare cases, unrelated files may be found when app names are too similar.")}</p>
-      <button
-        class="sheet-button"
-        title={t("Dismiss")}
-        onclick={() => {
-          warningShown.value = true;
-          showWarning = false;
-        }}
-      >
+      <button class="sheet-button" title={t("Dismiss")} onclick={closeWarning}>
         <Symbol name="x.circle.fill" size={13} />
         {t("Close")}
       </button>

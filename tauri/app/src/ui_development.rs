@@ -11,7 +11,7 @@ use objc2::MainThreadMarker;
 use objc2_app_kit::{NSModalResponseOK, NSOpenPanel};
 use objc2_foundation::NSString;
 use pware_core::app_list::logical_size;
-use pware_core::dev_paths::{self, Disk, PipPackage};
+use pware_core::dev_paths::{self, Disk, Kind, PipPackage};
 
 use crate::searches::home;
 use crate::user_env;
@@ -24,7 +24,7 @@ fn entries(path: &str) -> Option<Option<Vec<String>>> {
     Some(Some(std::fs::read_dir(path).map(|d| d.flatten().filter_map(|e| e.file_name().into_string().ok()).collect()).unwrap_or_default()))
 }
 
-fn environments() -> Vec<(String, Vec<String>)> {
+fn environments() -> Vec<(String, Vec<(String, Kind)>)> {
     dev_paths::environments(&home(), &Disk { entries: &entries }).into_iter().collect()
 }
 
@@ -34,6 +34,8 @@ fn environments() -> Vec<(String, Vec<String>)> {
 pub struct DevPath {
     path: String,
     is_folder: bool,
+    /// "cache", "logs" or "data": what its row says it holds.
+    kind: Kind,
 }
 
 /// A tool and its folders, as the menu of the page lists them.
@@ -50,7 +52,7 @@ pub async fn dev_environments() -> Result<Vec<Environment>, String> {
             .into_iter()
             .map(|(name, paths)| Environment {
                 name,
-                paths: paths.into_iter().map(|path| DevPath { is_folder: std::path::Path::new(&path).is_dir(), path }).collect(),
+                paths: paths.into_iter().map(|(path, kind)| DevPath { is_folder: std::path::Path::new(&path).is_dir(), path, kind }).collect(),
             })
             .collect()
     })
@@ -85,7 +87,7 @@ fn move_to_trash(app: &tauri::AppHandle, items: &[String], name: &str) -> Option
 #[tauri::command]
 pub async fn remove_dev_paths(app: tauri::AppHandle, paths: Vec<String>, contents: bool) -> Result<DevRemoval, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let listed: Vec<String> = environments().into_iter().flat_map(|(_, p)| p).collect();
+        let listed: Vec<String> = environments().into_iter().flat_map(|(_, paths)| paths).map(|(path, _)| path).collect();
         let chosen = dev_paths::outermost(&paths.into_iter().filter(|p| listed.contains(p)).collect::<Vec<_>>());
         let name = match (chosen.as_slice(), contents) {
             ([one], false) => format!("Development - {}", last_component(one)),

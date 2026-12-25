@@ -13,6 +13,7 @@
   let {
     app,
     totalText,
+    spotlightText,
     sensitivity,
     onsensitivity,
     onclose,
@@ -20,6 +21,8 @@
   }: {
     app: AppDetails;
     totalText: string;
+    /** The size of what only Spotlight found, which the total leaves out; null without any. */
+    spotlightText: string | null;
     sensitivity: number;
     onsensitivity: (level: number) => void;
     onclose: () => void;
@@ -96,6 +99,12 @@
       <span class="label">{t("Total size of all files")}</span>
       <span>{totalText}</span>
     </div>
+    {#if spotlightText !== null}
+      <div class="row">
+        <span class="label">{t("Other files found by Spotlight")}</span>
+        <span>{spotlightText}</span>
+      </div>
+    {/if}
     <div class="badges">
       {#each badges as badge (badge)}<span class="badge">{badge}</span>{/each}
     </div>

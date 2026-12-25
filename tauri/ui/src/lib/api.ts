@@ -210,6 +210,8 @@ export interface FileRow {
   /** Why the item is not selected at first (`files/warnings.ts`). */
   warning: "personal" | "loose" | "shared" | "copy" | "guess" | null;
   associated: boolean;
+  /** Only Spotlight found it, among files that are not the app's: listed apart. */
+  bySpotlight: boolean;
   inTrash: boolean;
   iconPath: string | null;
 }
@@ -444,10 +446,20 @@ export interface PackageRemoval {
   error: string | null;
 }
 
+/** What a folder of a tool holds: what the tool makes or downloads again, its logs, or its
+ * settings, programs or data, which would not come back by themselves. */
+export type DevKind = "cache" | "logs" | "data";
+
+export interface DevPath {
+  path: string;
+  isFolder: boolean;
+  kind: DevKind;
+}
+
 /** A tool of the Developer page and its folders (app/src/ui_development.rs). */
 export interface DevEnvironment {
   name: string;
-  paths: { path: string; isFolder: boolean }[];
+  paths: DevPath[];
 }
 
 /** A workspace storage of VS Code or Cursor whose project folder is gone. */

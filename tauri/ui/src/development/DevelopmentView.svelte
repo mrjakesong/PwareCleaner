@@ -241,6 +241,7 @@
                   <PathRow
                     path={item.path}
                     isFolder={item.isFolder}
+                    kind={item.kind}
                     selected={selected.has(item.path)}
                     sizeText={sizeTexts.get(sizes.get(item.path) ?? -1) ?? ""}
                     {busy}
@@ -258,6 +259,7 @@
             <PathRow
               path={item.path}
               isFolder={item.isFolder}
+              kind={item.kind}
               selected={selected.has(item.path)}
               sizeText={sizeTexts.get(sizes.get(item.path) ?? -1) ?? ""}
               {busy}

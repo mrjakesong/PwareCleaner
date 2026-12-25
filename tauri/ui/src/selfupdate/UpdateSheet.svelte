@@ -2,6 +2,7 @@
      and GitHub versions, the notes of the newest release, the progress, Update / Restart and
      Close; "Force Update" in the context menu of the buttons. -->
 <script lang="ts">
+  import { closesOnEscape } from "../lib/escape";
   import { api } from "../lib/api";
   import { t } from "../lib/i18n.svelte";
   import { popupAt } from "../lib/menu";
@@ -27,6 +28,8 @@
     void api.selfUpdateCloseSheet();
     onclose?.();
   }
+
+  $effect(() => closesOnEscape(close));
 
   function forceMenu(event: MouseEvent) {
     void popupAt(event, [

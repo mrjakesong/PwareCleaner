@@ -452,6 +452,15 @@ pub struct AppFiles {
     pub of_other_copy: Vec<String>,
 }
 
+impl AppFiles {
+    /// Those of `loose` that only Spotlight found, by their content or details: other files
+    /// than the app's, listed apart from its own.
+    pub fn by_spotlight(&self) -> HashSet<&str> {
+        let known: HashSet<&String> = self.guessed.iter().chain(&self.of_other_copy).collect();
+        self.loose.iter().filter(|p| !known.contains(p)).map(String::as_str).collect()
+    }
+}
+
 impl AppFileSearch<'_> {
     /// Searches the files of `app`. `spotlight` are the paths the Spotlight query found
     /// (`spotlight_query` gives its terms); `associated` are the files the user tied to the

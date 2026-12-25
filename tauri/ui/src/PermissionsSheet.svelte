@@ -3,11 +3,14 @@
      its page in System Settings, Retry and Close. -->
 <script lang="ts">
   import Symbol from "./lib/Symbol.svelte";
+  import { closesOnEscape } from "./lib/escape";
   import { api } from "./lib/api";
   import { t } from "./lib/i18n.svelte";
   import { appState, checkPermissions } from "./state.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
+
+  $effect(() => closesOnEscape(() => onclose()));
 </script>
 
 <div class="backdrop">

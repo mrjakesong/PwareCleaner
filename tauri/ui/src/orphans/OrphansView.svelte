@@ -8,6 +8,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { listen, type UnlistenFn } from "@tauri-apps/api/event";
   import Symbol from "../lib/Symbol.svelte";
+  import { closesOnEscape } from "../lib/escape";
   import { api, type Excluded, type OrphanRow } from "../lib/api";
   import { language, t } from "../lib/i18n.svelte";
   import { popupBelow } from "../lib/menu";
@@ -129,6 +130,16 @@
   const refreshAtMount = untrack(() => appState.refresh.orphans);
   $effect(() => {
     if (appState.refresh.orphans !== refreshAtMount) untrack(() => startSearch());
+  });
+
+  /** The "Important" note of the first time: the search starts once it is closed. */
+  function closeWarning() {
+    warningShown.value = true;
+    showWarning = false;
+    startSearch();
+  }
+  $effect(() => {
+    if (showWarning) return closesOnEscape(closeWarning);
   });
 
   /** A box of the list: only a visible item can be ticked. */
@@ -424,15 +435,7 @@
       <p>
         {t("Orphaned file search is not 100% accurate as it doesn't have any uninstalled app bundles to check against for file exclusion. This does a best guess search for files/folders and excludes the ones that have overlap with your currently installed applications. Please confirm files marked for deletion really do belong to uninstalled applications.")}
       </p>
-      <button
-        class="sheet-button"
-        title={t("Dismiss")}
-        onclick={() => {
-          warningShown.value = true;
-          showWarning = false;
-          startSearch();
-        }}
-      >
+      <button class="sheet-button" title={t("Dismiss")} onclick={closeWarning}>
         <Symbol name="x.circle.fill" size={13} />
         {t("Close")}
       </button>
