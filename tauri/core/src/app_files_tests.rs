@@ -230,6 +230,49 @@ fn spotlight_strict_keeps_exact_names_only() {
     assert_eq!(spotlight_results(results, &app, Sensitivity::Enhanced).len(), 4);
 }
 
+/// The folder of the app's sources, in the home folder, is listed for its name: what Spotlight
+/// finds in it is never selected, and took its place line by line. The app in it is selected.
+#[test]
+fn a_folder_stands_for_what_is_not_selected_inside_it() {
+    let home = Home::new("folder-stands");
+    let sources = home.dir("viewerpro-src");
+    let built = home.file("viewerpro-src/target/Viewer Pro");
+    let object = home.file("viewerpro-src/target/com.example.ViewerPro.o");
+    let locations = vec![home.0.clone()];
+    let search = AppFileSearch {
+        home: &home.0,
+        locations: &locations,
+        sensitivity: Sensitivity::Deep,
+        conditions: &[],
+        skip_conditions: &[],
+        excluded_paths: &[],
+        app_folders: &[],
+        user_names: &[],
+        other_apps: &[],
+        other_copies: &[],
+    };
+    let found = search.search(&viewer(&home), &[built.clone(), object.clone()], &[]);
+    assert_eq!(found.paths, [home.dir("Applications/Viewer Pro.app"), sources.clone()]);
+    assert_eq!(found.loose, std::slice::from_ref(&sources));
+
+    let inside = SearchedApp { path: home.dir("viewerpro-src/Viewer Pro.app"), ..viewer(&home) };
+    let found = search.search(&inside, &[built, object], &[]);
+    assert!(found.confirmed.contains(&inside.path) && !found.paths.contains(&sources), "{:?}", found.paths);
+}
+
+/// Spotlight gives its results in an order that changes: past the limit, the folder that holds
+/// them all was in the list one time out of two, and its content in its place the other time.
+#[test]
+fn the_same_spotlight_results_are_kept_whatever_their_order() {
+    let app = SearchedApp { app_name: "Viewer Pro".into(), bundle_identifier: "com.example.ViewerPro".into(), ..Default::default() };
+    let mut results: Vec<String> = (0..2 * SPOTLIGHT_RESULT_LIMIT).map(|i| format!("/Users/me/viewer-src/target/{i}.o")).collect();
+    results.push("/Users/me/viewer-src".into());
+    let kept = spotlight_results(results.clone(), &app, Sensitivity::Deep);
+    assert_eq!((kept.len(), kept[0].as_str()), (SPOTLIGHT_RESULT_LIMIT, "/Users/me/viewer-src"));
+    results.reverse();
+    assert_eq!(spotlight_results(results, &app, Sensitivity::Deep), kept);
+}
+
 #[test]
 fn spotlight_only_results_in_another_app_folder_are_loose() {
     let home = Home::new("loose");
@@ -823,3 +866,164 @@ fn another_copy_under_another_name_is_not_selected() {
     }
 }
 
+
+/// The files Homebrew lists for these apps (`zap` and `uninstall` of formulae.brew.sh), in the
+/// folders the tests search and that only the app's rule recognises: still selected.
+#[test]
+fn the_files_homebrew_knows_for_an_app_are_selected_by_its_rule() {
+    let cases: &[(&str, &str, &str, &[&str])] = &[
+        ("zoom.us.app", "us.zoom.xos", "zoom.us", &[
+            "Library/Application Support/zoom.us", "Library/Application Support/ZoomUpdater", "Library/Preferences/ZoomChat.plist",
+            "Library/Preferences/us.zoom.updater.config.plist", "Library/Group Containers/BJ4HAAB9B3.ZoomClient3rd", "Library/Logs/ZoomPhone",
+        ]),
+        ("Brave Browser.app", "com.brave.Browser", "Brave Browser", &[
+            "Library/Application Support/BraveSoftware", "Library/Caches/BraveSoftware", "Library/Preferences/com.brave.Browser.plist",
+        ]),
+        ("Okta Verify.app", "com.okta.mobile", "Okta Verify", &[
+            "Library/Application Support/com.okta.deviceaccess.servicedaemon", "Library/Preferences/B7F62B65BN.group.okta.verify.shared.plist",
+            "Library/Preferences/group.com.okta.mobile.firebase.plist",
+        ]),
+        ("Google Chrome.app", "com.google.Chrome", "Google Chrome", &[
+            "Library/Google/Google Chrome Brand.plist", "Library/Google/GoogleSoftwareUpdate", "Library/Caches/com.google.Keystone", "Library/Caches/com.google.SoftwareUpdate", "Library/Preferences/com.google.Keystone.Agent.plist",
+            "Library/Logs/GoogleSoftwareUpdateAgent.log",
+        ]),
+        ("Firefox Nightly.app", "org.mozilla.nightly", "Firefox Nightly", &[
+            "Library/Application Support/Firefox", "Library/Caches/Firefox", "Library/Preferences/org.mozilla.nightly.plist",
+        ]),
+        ("logioptionsplus.app", "com.logi.optionsplus", "Logi Options+", &[
+            "Library/Application Support/Logi", "Library/Application Support/LogiOptionsPlus", "Library/HTTPStorages/LogiPluginServiceNative",
+            "Library/Preferences/com.logi.cp-dev-mgr.plist", "Library/Preferences/com.logi.lps.settings.plist", "Library/Preferences/com.logi.pluginservice.plist",
+        ]),
+        ("Native Access.app", "com.native-instruments.nativeaccess", "Native Access", &[
+            "Library/Application Support/Native Access", "Library/Preferences/com.native-instruments.NTKDaemon.plist",
+        ]),
+        ("Visual Studio Code - Insiders.app", "com.microsoft.VSCodeInsiders", "Code - Insiders", &[
+            "Library/Application Support/Code - Insiders", "Library/Caches/com.microsoft.VSCodeInsiders.ShipIt", ".vscode-insiders",
+        ]),
+        ("Xcode-beta.app", "com.apple.dt.Xcode", "Xcode-beta", &[
+            "Library/Caches/com.apple.dt.xcodebuild", "Library/Preferences/com.apple.iphonesimulator.plist", "Library/Logs/CoreSimulator",
+            "Library/Application Support/Xcode",
+        ]),
+    ];
+    for (file, identifier, name, own) in cases {
+        let home = Home::new(&format!("homebrew-{}", identifier.to_lowercase()));
+        let app = searched(bundle(&home, &format!("Applications/{file}"), identifier, name), identifier, name);
+        for path in *own {
+            match *path {
+                "Library/Application Support/BraveSoftware" => home.file("Library/Application Support/BraveSoftware/Brave-Browser/Default/History"),
+                path if path.ends_with(".plist") || path.ends_with(".log") => home.file(path),
+                path => home.dir(path),
+            };
+        }
+        let ticked = selected(&home, &run_among_others(&home, &app, Sensitivity::Strict));
+        for path in *own {
+            assert!(ticked.contains(&path.to_string()), "{name}: {path} not selected: {ticked:?}");
+        }
+    }
+}
+
+/// A word that other programs use too no longer selects what holds it: listed, for the user to
+/// decide.
+#[test]
+fn a_mere_word_of_a_rule_lists_without_selecting() {
+    let cases: &[(&str, &str, &str, &[&str])] = &[
+        ("Xcode.app", "com.apple.dt.Xcode", "Xcode", &["Euro Truck Simulator 2", "XcodeGen", "FlightSimulator"]),
+        ("Arc.app", "company.thebrowser.Browser", "Arc", &["firestore"]),
+        ("1Password.app", "com.1password.1password", "1Password", &["WaveboxApp", "Sidekick"]),
+        ("PyCharm.app", "com.jetbrains.pycharm", "PyCharm", &["jcef_cache"]),
+        ("GitHub Desktop.app", "com.github.GitHubClient", "GitHub Desktop", &["com.github.Electron"]),
+        ("Native Access.app", "com.native-instruments.nativeaccess", "Native Access", &["Native Instruments"]),
+        ("Okta Verify.app", "com.okta.mobile", "Okta Verify", &["okta-aws-cli"]),
+        ("Brave Browser.app", "com.brave.Browser", "Brave Browser", &["Brave New World"]),
+        ("zoom.us.app", "us.zoom.xos", "zoom.us", &["ZoomIt"]),
+        ("logioptionsplus.app", "com.logi.optionsplus", "Logi Options+", &["logitune", "com.logi.ghub"]),
+    ];
+    for (file, identifier, name, others) in cases {
+        let home = Home::new(&format!("hint-{}", identifier.to_lowercase()));
+        let app = searched(bundle(&home, &format!("Applications/{file}"), identifier, name), identifier, name);
+        for other in *others {
+            home.file(&format!("Library/Application Support/{other}/data.db"));
+        }
+        let found = run_among_others(&home, &app, Sensitivity::Strict);
+        let (listed, ticked) = (relative(&home, &found), selected(&home, &found));
+        for other in *others {
+            let path = format!("Library/Application Support/{other}");
+            assert!(listed.contains(&path), "{name}: {path} not listed: {listed:?}");
+            assert!(!ticked.contains(&path), "{name}: {path} selected");
+            assert!(found.guessed.iter().any(|g| g.ends_with(&path)), "{name}: {path} not shown as a guess");
+        }
+    }
+}
+
+/// What another app of Google's left behind was selected with Chrome, the only one installed:
+/// Chrome's own folder is now selected inside the shared one.
+#[test]
+fn what_another_app_of_the_vendor_left_is_not_selected() {
+    let home = Home::new("vendor-leftover");
+    let app = searched(bundle(&home, "Applications/Google Chrome.app", "com.google.Chrome", "Google Chrome"), "com.google.Chrome", "Google Chrome");
+    home.file("Library/Application Support/Google/Chrome/Default/History");
+    home.file("Library/Application Support/Google/DriveFS/account.db");
+    let found = run_among_others(&home, &app, Sensitivity::Strict);
+    let (listed, ticked) = (relative(&home, &found), selected(&home, &found));
+    assert!(ticked.contains(&"Library/Application Support/Google/Chrome".to_string()), "{ticked:?}");
+    assert!(!listed.contains(&"Library/Application Support/Google".to_string()), "{listed:?}");
+    assert!(!ticked.iter().any(|p| p.contains("DriveFS")), "{ticked:?}");
+}
+
+/// The subfolder of the app in its vendor's folder ("Alpha Pro" of Acme Alpha Pro in "Acme")
+/// stayed behind: it is listed, not selected, in the place of the whole folder.
+#[test]
+fn the_apps_subfolder_of_a_shared_vendor_folder_is_listed() {
+    for sensitivity in [Sensitivity::Strict, Sensitivity::Enhanced, Sensitivity::Deep] {
+        let home = Home::new(&format!("vendor-subfolder-{sensitivity:?}"));
+        let app = searched(bundle(&home, "Applications/Acme Alpha Pro.app", "com.acme.alphapro", "Acme Alpha Pro"), "com.acme.alphapro", "Acme Alpha Pro");
+        home.file("Library/Application Support/Acme/Alpha Pro/data.db");
+        home.file("Library/Application Support/Acme/Beta/data.db");
+        home.file("Library/Caches/Acme/Alpha Pro/data.db");
+        let found = run_among_others(&home, &app, sensitivity);
+        let (listed, ticked) = (relative(&home, &found), selected(&home, &found));
+        for own in ["Library/Application Support/Acme/Alpha Pro", "Library/Caches/Acme"] {
+            assert!(listed.contains(&own.to_string()), "{sensitivity:?}: {own} not listed: {listed:?}");
+            assert!(!ticked.contains(&own.to_string()), "{sensitivity:?}: {own} selected");
+            assert!(found.guessed.iter().any(|g| g.ends_with(own)), "{sensitivity:?}: {own} not shown as a guess");
+        }
+        assert!(!listed.iter().any(|p| p == "Library/Application Support/Acme" || p.contains("Beta")), "{sensitivity:?}: {listed:?}");
+    }
+}
+
+/// The groups of Word are those of Excel: uninstalling Word selected Excel's scripts and
+/// settings, under the name of the group (~/Library/Group Containers never was).
+#[test]
+fn what_is_named_after_an_app_group_is_not_selected() {
+    let home = Home::new("app-group");
+    let groups = ["UBF8T346G9.Office", "UBF8T346G9.com.microsoft.Word.shared"];
+    let word = SearchedApp {
+        entitlements: ["UBF8T346G9.Office", "UBF8T346G9.com.microsoft.Word.shared", "Setup Assistant"].map(String::from).to_vec(),
+        app_groups: groups.map(String::from).to_vec(),
+        ..searched(bundle(&home, "Applications/Microsoft Word.app", "com.microsoft.Word", "Microsoft Word"), "com.microsoft.Word", "Microsoft Word")
+    };
+    let shared = [home.dir("Library/Caches/UBF8T346G9.Office"), home.file("Library/Preferences/UBF8T346G9.Office.plist")];
+    let own = ["Library/Caches/UBF8T346G9.com.microsoft.Word.shared", "Library/Caches/Setup Assistant", "Library/Caches/com.microsoft.Word"];
+    own.iter().for_each(|path| drop(home.dir(path)));
+    for sensitivity in [Sensitivity::Strict, Sensitivity::Enhanced, Sensitivity::Deep] {
+        let files = run_among_others(&home, &word, sensitivity);
+        for path in &shared {
+            assert!(files.paths.contains(path) && files.loose.contains(path), "{path}: {:?} {:?}", files.paths, files.loose);
+        }
+        let ticked = selected(&home, &files);
+        assert!(own.iter().all(|path| ticked.contains(&path.to_string())), "{ticked:?}");
+    }
+
+    // 1Password for Safari belongs to the group that holds the name of 1Password.
+    let group = "2BUA8C4S2C.com.1password";
+    let app = SearchedApp {
+        entitlements: vec![group.into()],
+        app_groups: vec![group.into()],
+        ..searched(bundle(&home, "Applications/1Password.app", "com.1password.1password", "1Password"), "com.1password.1password", "1Password")
+    };
+    let path = home.dir(&format!("Library/Caches/{group}"));
+    for sensitivity in [Sensitivity::Strict, Sensitivity::Enhanced, Sensitivity::Deep] {
+        let files = run_among_others(&home, &app, sensitivity);
+        assert!(files.paths.contains(&path) && files.loose.contains(&path), "{:?} {:?}", files.paths, files.loose);
+    }
+}

@@ -251,7 +251,7 @@
       <span class="spacer"></span>
       {#if sensitivity.value === 2}
         <button class="content-search" onclick={() => (searchTextContent.value = !searchTextContent.value)}>
-          <span class:on={searchTextContent.value}><Symbol name={searchTextContent.value ? "checkmark.circle.fill" : "circle"} size={15} /></span>
+          <span class={{ on: searchTextContent.value }}><Symbol name={searchTextContent.value ? "checkmark.circle.fill" : "circle"} size={15} /></span>
           <span class="callout secondary-text">{t("Search file content")}</span>
         </button>
       {/if}

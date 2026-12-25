@@ -279,7 +279,7 @@
       {/if}
     </div>
 
-    <div class="scroll" class:no-indicators={!scrollIndicators.value}>
+    <div class={["scroll", { "no-indicators": !scrollIndicators.value }]}>
       {#each visible as pkg (pkg.id)}
         <PackageRow
           {pkg}
@@ -301,7 +301,7 @@
 </div>
 
 {#if uninstalling}
-  {@const current = uninstalling}
+  {const current = $derived(uninstalling)}
   <PackageUninstallSheet
     pkg={current.pkg}
     files={current.files}

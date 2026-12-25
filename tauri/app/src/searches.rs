@@ -178,6 +178,7 @@ pub fn find_files(path: &str, settings: &Settings) -> Result<(AppInfo, app_files
         bundle_identifier: app.bundle_identifier.clone(),
         app_name: app.app_name.clone(),
         entitlements: app.entitlements.clone().unwrap_or_default(),
+        app_groups: app.app_groups.clone(),
         team_identifier: app.team_identifier.clone(),
         web_app: app.web_app,
         steam: app.steam,

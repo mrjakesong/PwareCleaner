@@ -10,7 +10,7 @@
   }: { checked: boolean; label: string; ontoggle: () => void; disabled?: boolean } = $props();
 </script>
 
-<button class="checkbox" class:checked role="checkbox" aria-checked={checked} aria-label={label} {disabled} onclick={ontoggle}>
+<button class={["checkbox", { checked }]} role="checkbox" aria-checked={checked} aria-label={label} {disabled} onclick={ontoggle}>
   <Symbol name={checked ? "checkmark.circle.fill" : "circle"} size={15} />
 </button>
 

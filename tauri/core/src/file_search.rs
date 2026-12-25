@@ -23,8 +23,12 @@
 //! - An invalid regular expression matched nothing, silently; it is refused when added.
 //! - Names compared as Swift compares strings (é written in one or two characters are the same
 //!   letter): both are put in the same Unicode form (NFC) first.
+//! - A folder that could not be read was passed over in silence, "No results" included; the
+//!   page now says how many there were, and which (see [`Unread`]).
 
+use std::cell::RefCell;
 use std::fs::Metadata;
+use std::io::ErrorKind;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::SystemTime;
@@ -396,22 +400,81 @@ fn join(folder: &str, name: &str) -> String {
     }
 }
 
-/// One search; [`run`](Search::run) calls `found` for each item that matches.
-pub struct Search<'a> {
-    pub matcher: &'a Matcher,
-    pub options: Options,
-    pub inspector: &'a dyn Inspector,
-    pub stop: &'a AtomicBool,
+/// The folders a search could not read, or not entirely: what they hold is missing from the
+/// results. macOS refuses some of them to an app without Full Disk Access, and those of root
+/// to every app.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Unread {
+    pub count: usize,
+    /// The first ones met, `Unread::LISTED` at most.
+    pub paths: Vec<String>,
+    /// The last one noted: a folder whose items are all refused counts once.
+    last: String,
 }
 
-impl Search<'_> {
-    /// Searches `root` (its content, not the folder itself). On a macOS disk the Users folder
-    /// comes first, for faster results, as in Swift.
-    pub fn run(&self, root: &str, found: &mut dyn FnMut(Found)) {
+impl Unread {
+    pub const LISTED: usize = 200;
+
+    /// A folder removed, or replaced by a file, since its own folder was read is not told: there
+    /// is nothing in it to miss.
+    fn add(&mut self, folder: &str, error: &std::io::Error) {
+        if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) || self.last == folder {
+            return;
+        }
+        self.last = folder.to_string();
+        self.count += 1;
+        if self.paths.len() < Self::LISTED {
+            self.paths.push(folder.to_string());
+        }
+    }
+}
+
+/// One search; [`run`](Search::run) calls `found` for each item that matches.
+pub struct Search<'a> {
+    matcher: &'a Matcher,
+    options: Options,
+    inspector: &'a dyn Inspector,
+    stop: &'a AtomicBool,
+    unread: RefCell<Unread>,
+}
+
+impl<'a> Search<'a> {
+    pub fn new(matcher: &'a Matcher, options: Options, inspector: &'a dyn Inspector, stop: &'a AtomicBool) -> Self {
+        Search { matcher, options, inspector, stop, unread: RefCell::default() }
+    }
+
+    /// The names in a folder; empty, and the folder noted, when it cannot be read.
+    fn names(&self, folder: &str) -> Vec<String> {
+        let mut names = Vec::new();
+        let read = std::fs::read_dir(folder).and_then(|entries| {
+            for entry in entries {
+                names.push(entry?.file_name().to_string_lossy().into_owned());
+            }
+            Ok(())
+        });
+        if let Err(error) = read {
+            self.unread.borrow_mut().add(folder, &error);
+        }
+        names
+    }
+
+    /// What an item of `folder` is; `None`, and the folder noted, when macOS refuses to say.
+    fn metadata(&self, folder: &str, path: &str) -> Option<Metadata> {
+        std::fs::symlink_metadata(path).map_err(|error| self.unread.borrow_mut().add(folder, &error)).ok()
+    }
+
+    /// Searches `root` (its content, not the folder itself), and returns the folders that could
+    /// not be read. On a macOS disk the Users folder comes first, for faster results, as in
+    /// Swift.
+    pub fn run(self, root: &str, found: &mut dyn FnMut(Found)) -> Unread {
+        self.search(root, found);
+        self.unread.into_inner()
+    }
+
+    fn search(&self, root: &str, found: &mut dyn FnMut(Found)) {
         let macos_root = is_macos_root(root);
         let startup_disk = root == "/";
-        let Ok(entries) = std::fs::read_dir(root) else { return };
-        let mut top: Vec<String> = entries.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        let mut top = self.names(root);
         if macos_root {
             if let Some(users) = top.iter().position(|n| n == "Users") {
                 let users = top.remove(users);
@@ -440,21 +503,17 @@ impl Search<'_> {
     }
 
     fn walk_system(&self, system: &str, found: &mut dyn FnMut(Found)) {
-        let Ok(entries) = std::fs::read_dir(system) else { return };
-        for entry in entries.flatten() {
+        for name in self.names(system) {
             if self.stop.load(Ordering::Relaxed) {
                 return;
             }
-            let name = entry.file_name().to_string_lossy().into_owned();
             let path = join(system, &name);
             if name == "Volumes" {
                 // Its volumes, without Data.
                 if !self.visit(&path, &name, false, found) {
                     continue;
                 }
-                let Ok(volumes) = std::fs::read_dir(&path) else { continue };
-                for volume in volumes.flatten() {
-                    let volume_name = volume.file_name().to_string_lossy().into_owned();
+                for volume_name in self.names(&path) {
                     if volume_name != "Data" {
                         self.visit(&join(&path, &volume_name), &volume_name, true, found);
                     }
@@ -468,7 +527,8 @@ impl Search<'_> {
     /// Looks at one item, then inside it when it is a folder and `descend`. Returns false when
     /// the item is left out (hidden, unreadable).
     fn visit(&self, path: &str, name: &str, descend: bool, found: &mut dyn FnMut(Found)) -> bool {
-        let Ok(metadata) = std::fs::symlink_metadata(path) else { return false };
+        let folder = path.rsplit_once('/').map_or("/", |(folder, _)| if folder.is_empty() { "/" } else { folder });
+        let Some(metadata) = self.metadata(folder, path) else { return false };
         if !self.options.include_hidden_files && is_hidden(name, flags(&metadata)) {
             return false;
         }
@@ -483,15 +543,13 @@ impl Search<'_> {
     fn walk(&self, folder: &str, found: &mut dyn FnMut(Found)) {
         let mut stack = vec![folder.to_string()];
         while let Some(folder) = stack.pop() {
-            let Ok(entries) = std::fs::read_dir(&folder) else { continue };
             let mut subfolders = Vec::new();
-            for entry in entries.flatten() {
+            for name in self.names(&folder) {
                 if self.stop.load(Ordering::Relaxed) {
                     return;
                 }
-                let name = entry.file_name().to_string_lossy().into_owned();
                 let path = join(&folder, &name);
-                let Ok(metadata) = std::fs::symlink_metadata(&path) else { continue };
+                let Some(metadata) = self.metadata(&folder, &path) else { continue };
                 if !self.options.include_hidden_files && is_hidden(&name, flags(&metadata)) {
                     continue;
                 }

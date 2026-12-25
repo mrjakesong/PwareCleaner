@@ -4,10 +4,10 @@
 use super::*;
 use crate::dirs::{Access, OpenDirectory};
 use crate::journal::{self, Entry};
-use crate::test_support::{exists, scratch, write};
+use crate::test_support::{exists, scratch, write, Scratch};
 
 struct Area {
-    root: String,
+    root: Scratch,
     trash: String,
     data: String,
     outside: String,
@@ -138,8 +138,6 @@ fn moves_restores_and_links() {
     let message = run(&[&plain], &[&format!("{trash}/plain.txt")], None, Some(&not_in_trash), &rules, &mut journal).unwrap_err();
     assert!(message.contains(&not_in_trash), "{message}");
     assert!(exists(&plain), "nothing was moved");
-
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -166,12 +164,11 @@ fn receipts_must_be_plain_files_where_they_really_are() {
     assert!(exists(&bom_trashed) && !exists(&bom));
     assert_eq!(run(&[&bom_trashed], &[&bom], None, None, &rules, &mut journal), Ok(()), "it can be put back");
     assert!(exists(&bom));
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
 fn a_place_protected_since_takes_back_only_what_the_journal_attests() {
-    let Area { root, trash, data, .. } = area("protected");
+    let Area { root: _root, trash, data, .. } = area("protected");
     let protected = format!("{data}/now-protected");
     let mut rules = trash_rules(&trash);
     let (prefix, guarded) = (format!("{trash}/"), protected.clone());
@@ -200,7 +197,6 @@ fn a_place_protected_since_takes_back_only_what_the_journal_attests() {
     assert!(exists(&protected) && !exists(&trashed));
     assert!(run(&[&protected], &[&format!("{trash}/again")], None, None, &rules, &mut journal).is_err(), "still cannot be moved to the Trash");
     assert!(exists(&protected));
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -229,7 +225,6 @@ fn the_former_journal_is_taken_in() {
     journal::forget_former(&root, &former);
     assert!(!exists(&former), "the former journal is removed");
     assert!(journal::load(&format!("{root}/none1"), &format!("{root}/none2")).is_empty());
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -257,7 +252,6 @@ fn the_journal_is_saved_readable_by_its_owner_only_and_keeps_what_is_still_in_th
     journal::save(&journal, &dir, &file).unwrap();
     assert!(!exists(&file) && !exists(&dir), "no empty journal is kept");
     journal::save(&Journal::new(), &dir, &file).unwrap();
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -279,7 +273,6 @@ fn real_paths() {
     std::os::unix::fs::symlink(format!("{root}/CaseFolder"), format!("{root}/link")).unwrap();
     assert!(OpenDirectory::open(&format!("{root}/link"), Access::Search, true).is_none(), "a link as last component can be refused");
     assert_eq!(OpenDirectory::open(&format!("{root}/link"), Access::Search, false).unwrap().path, format!("{root}/CaseFolder"));
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[cfg(target_os = "macos")]

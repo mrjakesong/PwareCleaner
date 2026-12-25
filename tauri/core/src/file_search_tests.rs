@@ -50,9 +50,55 @@ fn search(root: &str, filters: &[Filter], options: Options, inspector: &Fake) ->
     let matcher = Matcher::new(filters, options.case_sensitive).unwrap();
     let stop = AtomicBool::new(false);
     let mut found = Vec::new();
-    Search { matcher: &matcher, options, inspector, stop: &stop }.run(root, &mut |f| found.push(f.path[root.len() + 1..].to_string()));
+    Search::new(&matcher, options, inspector, &stop).run(root, &mut |f| found.push(f.path[root.len() + 1..].to_string()));
     found.sort();
     found
+}
+
+fn unread(root: &str) -> (Vec<String>, Unread) {
+    let (matcher, stop, mut found) = (Matcher::new(&[], false).unwrap(), AtomicBool::new(false), Vec::new());
+    let unread = Search::new(&matcher, options(), &Fake::default(), &stop).run(root, &mut |f| found.push(f.name));
+    found.sort();
+    (found, unread)
+}
+
+/// Root reads everything (the tests run as root in a container): nothing to check there.
+#[test]
+fn the_folders_that_cannot_be_read_are_told() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = temp("unread");
+    make(&root, &["open/a.txt", "closed/b.txt", "named/c.txt", "named/d.txt"]);
+    let mode = |folder: &str, mode| std::fs::set_permissions(format!("{root}/{folder}"), std::fs::Permissions::from_mode(mode)).unwrap();
+    assert_eq!(unread(&root).1, Unread::default());
+    mode("closed", 0);
+    // Its names can be read, not what they are.
+    mode("named", 0o444);
+    if std::fs::read_dir(format!("{root}/closed")).is_err() {
+        let (found, unread_ones) = unread(&root);
+        assert_eq!(found, ["a.txt", "closed", "named", "open"]);
+        let mut paths = unread_ones.paths;
+        paths.sort();
+        assert_eq!((unread_ones.count, paths), (2, vec![format!("{root}/closed"), format!("{root}/named")]));
+        // The folder searched itself.
+        assert_eq!(unread(&format!("{root}/closed")).1.paths, [format!("{root}/closed")]);
+    }
+    mode("closed", 0o755);
+    mode("named", 0o755);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_folder_that_is_gone_is_not_told_and_the_list_is_short() {
+    assert_eq!(unread("/no/such/folder").1, Unread::default());
+    let mut unread = Unread::default();
+    let refused = std::io::Error::from(ErrorKind::PermissionDenied);
+    unread.add("/a", &std::io::Error::from(ErrorKind::NotADirectory));
+    assert_eq!(unread.count, 0);
+    for i in 0..Unread::LISTED + 10 {
+        unread.add(&format!("/{i}"), &refused);
+        unread.add(&format!("/{i}"), &refused);
+    }
+    assert_eq!((unread.count, unread.paths.len()), (Unread::LISTED + 10, Unread::LISTED));
 }
 
 fn name(mode: NameMode, value: &str) -> Filter {
@@ -82,7 +128,7 @@ fn walk_options_and_system_folders() {
     let matcher = Matcher::new(&[], false).unwrap();
     let stop = AtomicBool::new(false);
     let mut order = Vec::new();
-    Search { matcher: &matcher, options: options(), inspector: &fake, stop: &stop }.run(&disk, &mut |f| order.push(f.path[disk.len() + 1..].to_string()));
+    Search::new(&matcher, options(), &fake, &stop).run(&disk, &mut |f| order.push(f.path[disk.len() + 1..].to_string()));
     assert_eq!(order[..3], ["Users", "Users/me", "Users/me/a.txt"]);
     assert!(!order.iter().any(|p| p.starts_with("System") || p.starts_with("usr")));
     assert!(order.contains(&"Applications".to_string()) && order.contains(&"Library/b.txt".to_string()));
@@ -92,7 +138,7 @@ fn walk_options_and_system_folders() {
     // Stop ends the search.
     let stop = AtomicBool::new(true);
     let mut count = 0;
-    Search { matcher: &matcher, options: options(), inspector: &fake, stop: &stop }.run(&disk, &mut |_| count += 1);
+    Search::new(&matcher, options(), &fake, &stop).run(&disk, &mut |_| count += 1);
     assert_eq!(count, 0);
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&disk);

@@ -3,6 +3,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Symbol from "../lib/Symbol.svelte";
+  import { closesOnEscape } from "../lib/escape";
 
   let {
     text,
@@ -40,14 +41,17 @@
       if (root && !root.contains(event.target as Node)) open = false;
     };
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    const forget = closesOnEscape(() => (open = false));
+    return () => {
+      document.removeEventListener("mousedown", close);
+      forget();
+    };
   });
 </script>
 
 <span class="info" bind:this={root}>
   <button
-    class="trigger"
-    class:warning
+    class={["trigger", { warning }]}
     style:color={color || null}
     onclick={(event) => {
       event.stopPropagation();
@@ -61,7 +65,7 @@
   </button>
   {#if open}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div class="popover" class:above bind:this={popover} style:--shift="{shift}px" onclick={(event) => event.stopPropagation()}>
+    <div class={["popover", { above }]} bind:this={popover} style:--shift="{shift}px" onclick={(event) => event.stopPropagation()}>
       <p>{text}</p>
       {@render extra?.()}
     </div>

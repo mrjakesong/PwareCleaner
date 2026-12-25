@@ -83,7 +83,7 @@
   {#if workspaces.length > 0}
     <div class="divider"></div>
     <span class="caption strong monospaced-digits">{t("%lld orphaned workspaces found", workspaces.length)}</span>
-    <div class="list" class:no-indicators={!scrollIndicators}>
+    <div class={["list", { "no-indicators": !scrollIndicators }]}>
       {#each workspaces as workspace (workspace.path)}
         <div class="workspace">
           <div class="names">

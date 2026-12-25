@@ -218,7 +218,7 @@
       {/if}
     </div>
 
-    <div class="scroll" class:no-indicators={!scrollIndicators.value}>
+    <div class={["scroll", { "no-indicators": !scrollIndicators.value }]}>
       {#if WORKSPACE_IDES.includes(chosen)}
         {#key chosen}
           <WorkspaceCleaner ide={chosen} scrollIndicators={!!scrollIndicators.value} />

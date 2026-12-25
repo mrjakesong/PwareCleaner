@@ -63,7 +63,7 @@
     <!-- SettingsControlButtonGroup: the gear turns while the settings are reset. -->
     <div class="controls">
       <div class="capsule group">
-        <span class="gear" class:turning={busy}><Symbol name="gear" size={20} /></span>
+        <span class={["gear", { turning: busy }]}><Symbol name="gear" size={20} /></span>
         <button disabled={busy} onclick={() => void run(api.resetSettings)}>{t("Reset").toUpperCase()}</button>
         <span class="divider"></span>
         <button disabled={busy} onclick={() => void run(api.exportSettings)}>{t("Export").toUpperCase()}</button>

@@ -400,7 +400,7 @@
       {appState.externalMode ? t("Sentinel Monitor found no other files to remove") : t("There are no files to remove")}
     </div>
   {:else}
-    <div class="list-area" class:dimmed={infoSidebar}>
+    <div class={["list-area", { dimmed: infoSidebar }]}>
       <div class="search control-capsule">
         <span class="secondary"><Symbol name="magnifyingglass" size={13} /></span>
         <input bind:value={search} placeholder={t("Search...")} spellcheck="false" aria-label={t("Search...")} />
@@ -418,7 +418,7 @@
         {/if}
       </div>
 
-      <div class="scroll" class:no-indicators={!scrollIndicators.value}>
+      <div class={["scroll", { "no-indicators": !scrollIndicators.value }]}>
         {#if viewMode.value === "Simple"}
           <div role="list">
             {#each filtered as file, index (file.path)}

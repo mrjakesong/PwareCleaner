@@ -80,8 +80,8 @@
         <span class="caption">{t("Loading package details...")}</span>
       </div>
     {:else if details}
-      {@const d = details}
-      <div class="scroll" class:no-indicators={!scrollIndicators.value}>
+      {const d = $derived(details)}
+      <div class={["scroll", { "no-indicators": !scrollIndicators.value }]}>
         <div class="names">
           {#if d.isCask && d.displayNames.length > 0}
             <span class="title2">{d.displayNames.join(", ")}</span>
@@ -145,12 +145,12 @@
         {/if}
 
         {#if d.analytics}
-          {@const a = d.analytics}
-          {@const periods = [
+          {const a = $derived(d.analytics)}
+          {const periods = $derived([
             [a.install365d, "365 days"],
             [a.install90d, "90 days"],
             [a.install30d, "30 days"],
-          ].filter(([value]) => value !== null) as [number, string][]}
+          ].filter(([value]) => value !== null) as [number, string][])}
           <div class="box accent-bg">
             <span class="caption strong primary">{t("📊 Popularity")}</span>
             <div class="periods">

@@ -18,7 +18,7 @@
     <h2 id="permissions-title">{t("Permission Status")}</h2>
     <div class="divider"></div>
     <div class="row">
-      <span class:granted={appState.fullDiskAccess} class="state">
+      <span class={["state", { granted: appState.fullDiskAccess }]}>
         <Symbol name={appState.fullDiskAccess ? "checkmark.circle.fill" : "xmark.circle.fill"} size={13} />
       </span>
       <span class="name">{t("Full Disk Access")}</span>

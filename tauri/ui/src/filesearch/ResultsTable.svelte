@@ -148,8 +148,7 @@
     {/each}
   </div>
   <div
-    class="scroll"
-    class:no-indicators={!scrollIndicators}
+    class={["scroll", { "no-indicators": !scrollIndicators }]}
     bind:this={scroller}
     bind:clientHeight={viewHeight}
     onscroll={() => (scrollTop = scroller?.scrollTop ?? 0)}
@@ -157,12 +156,10 @@
   >
     <div class="spacer" style:height="{rows.length * ROW_HEIGHT}px">
       {#each shown as row, i (row.path)}
-        {@const index = first + i}
+        {const index = $derived(first + i)}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <div
-          class="row"
-          class:selected={selected.has(row.path)}
-          class:odd={index % 2 === 1}
+          class={["row", { selected: selected.has(row.path), odd: index % 2 === 1 }]}
           style:top="{index * ROW_HEIGHT}px"
           role="row"
           aria-selected={selected.has(row.path)}

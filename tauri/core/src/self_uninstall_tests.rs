@@ -18,7 +18,11 @@ fn the_list_keeps_this_app_and_its_data_only() {
         "/Users/n/Documents/PwareCleaner notes.txt".to_string(),
         "/private/var/folders/xy/abc/T/com.apple.WebKit.GPU+com.mrjakesong.PwareCleaner".to_string(),
     ];
-    let present = ["/Users/n/Library/Application Support/PwareCleaner", "/Library/Application Support/PwareCleanerHelper"];
+    let present = [
+        "/Users/n/Library/Application Support/PwareCleaner",
+        "/Library/Application Support/PwareCleanerHelper",
+        "/Library/Logs/PwareCleaner.log",
+    ];
     let exists = |p: &str| present.contains(&p);
     let list = files_to_remove(&ticked, bundle, home, Some(("/usr/local/bin/pwarecleaner", "/Applications/PwareCleaner.app/Contents/MacOS/PwareCleaner")), &exists);
     assert_eq!(
@@ -26,6 +30,7 @@ fn the_list_keeps_this_app_and_its_data_only() {
         vec![
             "/Applications/PwareCleaner.app",
             "/Library/Application Support/PwareCleanerHelper",
+            "/Library/Logs/PwareCleaner.log",
             "/Users/n/Library/Application Support/PwareCleaner",
             "/Users/n/Library/Caches/com.mrjakesong.PwareCleaner",
             "/private/var/folders/xy/abc/T/com.apple.WebKit.GPU+com.mrjakesong.PwareCleaner",

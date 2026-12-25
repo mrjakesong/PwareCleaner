@@ -4,12 +4,13 @@
 use std::io::{BufRead, IsTerminal, Write};
 
 use pware_core::app_protection::{self, automatic_selection, excluding_user_content, needs_explicit_selection, LooseSpotlightMatches, Protection};
+use pware_core::history::{History, Record};
 
 use crate::removal;
 use crate::searches::{self, Settings};
 
 const COMMANDS: &[&str] =
-    &["list", "list-orphaned", "uninstall", "uninstall-all", "remove-orphaned", "helper", "--version", "version", "--help", "-h", "help"];
+    &["list", "list-orphaned", "uninstall", "uninstall-all", "remove-orphaned", "history", "undo", "helper", "--version", "version", "--help", "-h", "help"];
 
 /// Whether the first argument is for the command line. Only what macOS itself gives an app
 /// opens the window: its options with one dash (`-AppleLanguages`, `-psn_…`) and files or
@@ -49,6 +50,8 @@ SUBCOMMANDS:
   uninstall <path> [--force]      Uninstall only the application bundle at the specified path
   uninstall-all <path> [--force]  Uninstall application bundle and ALL related files at the specified path
   remove-orphaned [--yes]         Remove ALL orphaned files (To ignore files, add them to the exception list within PwareCleaner settings)
+  history                         List the removals that can be undone, the most recent first
+  undo [<number>]                 Put back what a removal took: the last one, or the one with this number in the history
   helper [enable|disable]         Manage privileged helper tool status
   version                         Print the version of PwareCleaner
 ";
@@ -69,9 +72,15 @@ pub fn run(args: &[String]) -> i32 {
         Some("uninstall") => with_path(argument(), |p| uninstall(p, flag("--force"), false)),
         Some("uninstall-all") => with_path(argument(), |p| uninstall(p, flag("--force"), true)),
         Some("remove-orphaned") => remove_orphaned(flag("--yes")),
+        Some("history") => {
+            ends_with_its_reader();
+            print!("{}", history_text(&removals()));
+            0
+        }
+        Some("undo") => undo(argument().as_deref()),
         Some("helper") => helper(argument().as_deref()),
         Some("version" | "--version") => {
-            println!("{}", env!("CARGO_PKG_VERSION"));
+            println!("{} ({})", env!("CARGO_PKG_VERSION"), crate::ui_settings::build());
             0
         }
         Some("help" | "--help" | "-h") | None => {
@@ -250,8 +259,8 @@ fn uninstall(path: &str, force: bool, all: bool) -> i32 {
     removal::quit_running_app(&app.bundle_identifier);
     let done = removal::remove(&to_remove, Some(&app.app_name), &settings.app_folders, true);
     match (done.error, all) {
-        (None, false) => println!("Application deleted successfully.\n"),
-        (None, true) => println!("The application and related files have been deleted successfully.\n"),
+        (None, false) => println!("Application deleted successfully. {UNDO}\n"),
+        (None, true) => println!("The application and related files have been deleted successfully. {UNDO}\n"),
         (Some(error), false) => {
             eprintln!("{error}");
             println!("Failed to delete application.\n");
@@ -318,12 +327,100 @@ fn remove_orphaned(yes: bool) -> i32 {
     let done = removal::remove(&to_remove, None, &settings.app_folders, true);
     match done.error {
         None => {
-            println!("Orphaned files have been deleted successfully.\n");
+            println!("Orphaned files have been deleted successfully. {UNDO}\n");
             0
         }
         Some(error) => {
             eprintln!("{error}");
             println!("Failed to delete some orphaned files.\n");
+            1
+        }
+    }
+}
+
+/// Said after a removal.
+const UNDO: &str = "To put everything back: pwarecleaner undo";
+
+/// The removals whose items are still in the Trash, the most recent first: those of the window
+/// and those of the command line.
+fn removals() -> Vec<Record> {
+    History::load(removal::history_file(&searches::home()), &removal::may_exist).records().to_vec()
+}
+
+fn counted(items: usize) -> String {
+    format!("{items} item{}", if items == 1 { "" } else { "s" })
+}
+
+fn history_text(removals: &[Record]) -> String {
+    if removals.is_empty() {
+        return "No removal can be undone.\n\n".into();
+    }
+    let lines: String = removals
+        .iter()
+        .enumerate()
+        .map(|(index, r)| {
+            let date = pware_helper::operations::local_time(r.timestamp, c"%Y-%m-%d %H:%M");
+            format!("{:>3}. {date}  {}, {}\n", index + 1, r.app_name, counted(r.file_count))
+        })
+        .collect();
+    format!("{lines}\nTo put back a removal: pwarecleaner undo <number>\n\n")
+}
+
+/// The removal asked for, by its number in `history` (the last one without a number), or the
+/// message and the exit code.
+fn asked<'a>(number: Option<&str>, removals: &'a [Record]) -> Result<&'a Record, (String, i32)> {
+    let wanted = match number {
+        None => 1,
+        Some(text) => match text.parse::<usize>() {
+            Ok(wanted) if wanted > 0 => wanted,
+            _ => return Err((format!("Error: '{text}' is not a number of the list given by 'pwarecleaner history'\n\n{USAGE}"), 64)),
+        },
+    };
+    removals.get(wanted - 1).ok_or_else(|| match removals.len() {
+        0 => ("No removal can be undone.\n".into(), 1),
+        count => (format!("Error: There is no removal {wanted}: 'pwarecleaner history' lists {count}.\n"), 1),
+    })
+}
+
+/// The folders where the items go back, for `protected_without_helper`.
+fn folders_of(removal: &Record) -> Vec<String> {
+    let folder = |p: &str| p.rsplit_once('/').map_or("/", |(folder, _)| if folder.is_empty() { "/" } else { folder }).to_string();
+    let mut folders: Vec<String> = removal.file_pairs.iter().map(|p| folder(&p.original)).filter(|f| std::path::Path::new(f).exists()).collect();
+    folders.sort();
+    folders.dedup();
+    folders
+}
+
+fn undo(number: Option<&str>) -> i32 {
+    let removals = removals();
+    let removal = match asked(number, &removals) {
+        Ok(removal) => removal,
+        Err((message, code)) => {
+            eprintln!("{message}");
+            return code;
+        }
+    };
+    let protected = protected_without_helper(&folders_of(removal));
+    if !protected.is_empty() {
+        println!("Protected folders detected. Please run this command with sudo:\n");
+        println!("sudo pwarecleaner undo{}", number.map(|n| format!(" {n}")).unwrap_or_default());
+        println!("\nProtected folders:\n");
+        for folder in protected {
+            println!("{folder}");
+        }
+        return 1;
+    }
+    match removal::restore(&removal.file_pairs, true) {
+        Ok(()) => {
+            println!("{}: {} put back.\n", removal.app_name, counted(removal.file_pairs.len()));
+            0
+        }
+        Err(error) => {
+            eprintln!("{error}");
+            if error.contains(removal::TRASH_CLOSED) {
+                eprintln!("For a command, it is the terminal app that needs Full Disk Access.");
+            }
+            println!("Failed to put everything back: what is still in the Trash stays in the history.\n");
             1
         }
     }
@@ -379,6 +476,29 @@ mod tests {
         assert_eq!(linked_program(&found), None, "the program itself does not start again");
         assert_eq!(linked_program(&dangling), None);
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_removal_is_undone_by_its_number() {
+        let removal = |name: &str, files: usize| Record {
+            id: name.into(),
+            timestamp: std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_798_233_000),
+            app_name: name.into(),
+            file_count: files,
+            bundle_folder_path: format!("/Users/a/.Trash/{name}"),
+            file_pairs: vec![],
+        };
+        let removals = [removal("Last", 1), removal("Before", 12)];
+        let name = |number| asked(number, &removals).map(|r| r.app_name.as_str()).map_err(|(_, code)| code);
+        assert_eq!([name(None), name(Some("1")), name(Some("2"))], [Ok("Last"), Ok("Last"), Ok("Before")]);
+        assert_eq!([name(Some("3")), name(Some("0")), name(Some("-1")), name(Some("Last"))], [Err(1), Err(64), Err(64), Err(64)]);
+        assert_eq!(asked(None, &[]).map_err(|(_, code)| code).err(), Some(1));
+
+        let text = history_text(&removals);
+        let lines: Vec<&str> = text.lines().collect();
+        assert!(lines[0].starts_with("  1. 2026-12-") && lines[0].ends_with("  Last, 1 item"), "{}", lines[0]);
+        assert!(lines[1].ends_with("  Before, 12 items"), "{}", lines[1]);
+        assert_eq!(history_text(&[]), "No removal can be undone.\n\n");
     }
 
     #[test]

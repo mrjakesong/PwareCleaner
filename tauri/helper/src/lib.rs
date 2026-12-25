@@ -6,6 +6,7 @@ pub mod connections;
 pub mod dirs;
 pub mod journal;
 pub mod mover;
+pub mod operations;
 pub mod policy;
 pub mod protocol;
 pub mod thinner;

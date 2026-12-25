@@ -90,18 +90,17 @@
     {#if casks.length === 0}
       <span class="body secondary italic">{t("No matching casks found. Try manual entry below.")}</span>
     {:else}
-      <div class="casks" class:limited={sheet}>
+      <div class={["casks", { limited: sheet }]}>
         {#each casks as cask (cask.token)}
           <button
-            class="cask"
-            class:chosen={selected === cask.token}
+            class={["cask", { chosen: selected === cask.token }]}
             onclick={() => {
               selected = cask.token;
               manual = "";
               manualCask = null;
             }}
           >
-            <span class="tick" class:on={selected === cask.token}>
+            <span class={["tick", { on: selected === cask.token }]}>
               <Symbol name={selected === cask.token ? "checkmark.circle.fill" : "circle"} size={16} />
             </span>
             <span class="cask-texts">

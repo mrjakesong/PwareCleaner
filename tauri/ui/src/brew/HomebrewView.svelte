@@ -102,7 +102,7 @@
           <button
             role="tab"
             aria-selected={section === item.id}
-            class:selected={section === item.id}
+            class={{ selected: section === item.id }}
             onclick={() => (section = item.id)}
           >
             <Symbol name={item.icon} size={12} />

@@ -55,8 +55,7 @@
     </button>
     {#if ontoggleselection}
       <button
-        class="box"
-        class:on={allSelected || someSelected}
+        class={["box", { on: allSelected || someSelected }]}
         onclick={(event) => {
           event.stopPropagation();
           ontoggleselection(allSelected);

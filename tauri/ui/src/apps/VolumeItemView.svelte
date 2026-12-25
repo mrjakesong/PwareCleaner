@@ -47,7 +47,7 @@
   });
 </script>
 
-<div class="card" class:disabled={!center}>
+<div class={["card", { disabled: !center }]}>
   <div class="top">
     <img class="icon" src={iconURL(volume.path, 70)} alt="" draggable="false" />
     <div class="facts">
@@ -64,18 +64,18 @@
       <div class="fact"><span class="label">{t("Location:")}</span><span class="value">{volume.path}</span></div>
       <div class="fact">
         <span class="label">{t("Available:")}</span>
-        <span class="value" class:green={hoverAvailable}>{volume.availableText}</span>
+        <span class={["value", { green: hoverAvailable }]}>{volume.availableText}</span>
       </div>
       {#if volume.purgeableSpace > 0}
         <div class="fact" title={purgeableHelp}>
           <span class="label">{t("Purgeable:")}</span>
-          <span class="value" class:accent={hoverPurgeable}>{volume.purgeableText}</span>
+          <span class={["value", { accent: hoverPurgeable }]}>{volume.purgeableText}</span>
         </div>
       {/if}
     </div>
   </div>
   <div class="bar-line">
-    <span class="end" class:accent={hoverUsed}>{volume.usedText}</span>
+    <span class={["end", { accent: hoverUsed }]}>{volume.usedText}</span>
     <div class="bar">
       <div class="fill purgeable" style:width="{(purgeable / volume.totalSpace) * 100}%" title={purgeableHelp}></div>
       <div class="fill used" style:width="{(used / volume.totalSpace) * 100}%"></div>

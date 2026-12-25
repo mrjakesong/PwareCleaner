@@ -21,9 +21,7 @@
 </script>
 
 <button
-  class="toggle"
-  class:on={checked}
-  class:mini
+  class={["toggle", { on: checked, mini }]}
   role="switch"
   aria-checked={checked}
   aria-label={label}

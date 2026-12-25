@@ -179,7 +179,6 @@ fn a_launchd_plist_must_be_a_root_owned_file_nobody_else_can_write() {
     } else {
         assert_eq!(validate_root_owned_file(&file), Some("not owned by root"));
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

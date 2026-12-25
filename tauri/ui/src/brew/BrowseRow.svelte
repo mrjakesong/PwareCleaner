@@ -25,7 +25,7 @@
   {#if row.isCask && appPath}
     <img class="app-icon" src={iconURL(appPath, 40)} alt="" width="40" height="40" draggable="false" />
   {:else}
-    <span class="icon" class:cask={row.isCask}>
+    <span class={["icon", { cask: row.isCask }]}>
       <Symbol name={row.isCask ? "macwindow" : "terminal"} size={18} weight="medium" />
     </span>
   {/if}
@@ -38,7 +38,7 @@
           >(<span class="orange">{versions.installed}</span> → <span class="green">{versions.available}</span>)</span
         >
       {:else if shownVersion}
-        <span class="footnote" class:faint={!installed}>({shownVersion})</span>
+        <span class={["footnote", { faint: !installed }]}>({shownVersion})</span>
       {/if}
     </div>
     {#if row.description}

@@ -97,10 +97,9 @@
       {:else}
         <div class="list">
           {#each visible as file, index (file)}
-            <div class="file" class:odd={index % 2 === 1}>
+            <div class={["file", { odd: index % 2 === 1 }]}>
               <button
-                class="check"
-                class:checked={selected.has(file)}
+                class={["check", { checked: selected.has(file) }]}
                 role="checkbox"
                 aria-checked={selected.has(file)}
                 aria-label={file}

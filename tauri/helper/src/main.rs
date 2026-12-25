@@ -82,16 +82,21 @@ fn main() {
 /// Answers one request. Unknown operations get an error reply, never a default action.
 #[cfg(target_os = "macos")]
 fn handle(request: &pware_xpc::Message, requirement: &str) -> Option<pware_xpc::Message> {
-    use pware_helper::protocol::*;
+    use pware_helper::{operations, protocol::*};
 
     let reply = pware_xpc::Message::reply_to(request.object())?;
+    let user = request.sender_euid();
+    // Every operation that changes something is noted, refused or not (see `operations`).
+    let note = |operation: &str, details: &[String], outcome: Result<&str, &String>| {
+        operations::note(operation, details, user, outcome.map_err(String::as_str));
+    };
     let outcome: Result<(), String> = match request.string(OP).as_deref() {
         Some(WHOAMI) => {
             let euid = unsafe { libc::geteuid() };
             reply.set_string("name", &user_name(euid).unwrap_or_default());
             reply.set_i64("uid", unsafe { libc::getuid() } as i64);
             reply.set_i64("euid", euid as i64);
-            reply.set_i64("client_euid", request.sender_euid().map_or(-1, |u| u as i64));
+            reply.set_i64("client_euid", user.map_or(-1, |u| u as i64));
             Ok(())
         }
         Some(LIST_SYSTEM_SERVICES) => {
@@ -101,27 +106,51 @@ fn handle(request: &pware_xpc::Message, requirement: &str) -> Option<pware_xpc::
         }
         Some(THIN_BUNDLE) => match request.string("path") {
             None => Err("thin_bundle: no path".into()),
-            Some(path) => pware_helper::thinner::thin_bundle(&path, &pware_helper::policy::validate_app_bundle, true)
-                .map(|done| {
+            Some(path) => {
+                let thinned = pware_helper::thinner::thin_bundle(&path, &pware_helper::policy::validate_app_bundle, true)
+                    .map_err(|e| format!("Bundle thinning rejected: {e}"));
+                let result = thinned.as_ref().map(|done| format!("{} files, {} -> {} bytes", done.thinned, done.pre, done.post));
+                note("thin app", &[path], result.as_deref().map_err(|e| *e));
+                thinned.map(|done| {
                     reply.set_i64("thinned", done.thinned as i64);
                     reply.set_i64("pre", done.pre as i64);
                     reply.set_i64("post", done.post as i64);
                 })
-                .map_err(|e| format!("Bundle thinning rejected: {e}")),
+            }
         },
-        Some(MOVE_ITEMS) => move_items(request),
+        Some(MOVE_ITEMS) => {
+            let paths = |k: &str| request.strings(k).unwrap_or_default();
+            let (sources, destinations) = (paths("sources"), paths("destinations"));
+            let moved = move_items(request);
+            if moved.is_err() || !operations::took_the_log(&sources) {
+                note("move", &operations::moves(&sources, &destinations), moved.as_ref().map(|()| ""));
+            }
+            moved
+        }
         Some(LAUNCHCTL) => {
             let text = |k: &str| request.string(k).unwrap_or_default();
             let plist = request.string("plist");
-            pware_helper::policy::launchctl_arguments(&text("action"), &text("domain"), &text("label"), plist.as_deref())
-                .and_then(|arguments| {
-                    let (ok, output) = pware_helper::policy::run_tool("/bin/launchctl", &arguments);
-                    reply.set_string("output", &output);
-                    if ok { Ok(()) } else { Err(output) }
-                })
+            let (action, domain, label) = (text("action"), text("domain"), text("label"));
+            let done = pware_helper::policy::launchctl_arguments(&action, &domain, &label, plist.as_deref()).and_then(|arguments| {
+                let (ok, output) = pware_helper::policy::run_tool("/bin/launchctl", &arguments);
+                reply.set_string("output", &output);
+                if ok { Ok(()) } else { Err(output) }
+            });
+            let details: Vec<String> = plist.into_iter().collect();
+            note(&format!("launchctl {action} {domain}/{label}"), &details, done.as_ref().map(|()| ""));
+            done
         }
-        Some(INSTALL_CLI_LINK) => install_cli_link(&request.string("target").unwrap_or_default(), requirement),
-        other => Err(format!("unknown operation {:?}", other.unwrap_or(""))),
+        Some(INSTALL_CLI_LINK) => {
+            let target = request.string("target").unwrap_or_default();
+            let made = install_cli_link(&target, requirement);
+            note("command line link", &[format!("{CLI_LINK} -> {target}")], made.as_ref().map(|()| ""));
+            made
+        }
+        other => {
+            let refused = Err(format!("unknown operation {:?}", other.unwrap_or("")));
+            note("unknown operation", &[], refused.as_ref().map(|()| ""));
+            refused
+        }
     };
     reply.set_bool(OK, outcome.is_ok());
     if let Err(error) = outcome {

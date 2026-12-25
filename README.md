@@ -10,14 +10,14 @@ A free Mac app cleaner by Jake Song: it removes apps with every file they leave 
 - **App uninstall** with the files of the app (caches, settings, containers, launch agents…), by drag and drop, from the Finder (right click), from the Services menu, from a `pwarecleaner://` link or from the command line (`pwarecleaner`)
 - **Orphaned files**: what removed apps left behind
 - **Sentinel**: when an app is moved to the Trash, PwareCleaner offers to remove its files too
-- **Protection**: the apps of macOS and the apps you protect are never removed, a running app only after confirmation, and every removal goes to the Trash and can be undone (⌘Z)
+- **Protection**: the apps of macOS and the apps you protect are never removed, a running app only after confirmation, and every removal goes to the Trash and can be undone (⌘Z, or `pwarecleaner undo`)
 - **Utilities**: services and launch agents, plug-ins, installer packages, development caches, file search, Homebrew (packages, taps, scheduled updates), updates of the other apps (App Store, Sparkle, Homebrew), unused languages and architectures (Lipo)
 - 22 languages
 
 ## Requirements
 - macOS 14 or later (tested on macOS 27.3 Golden Gate)
 - Full Disk Access, to search every folder
-- The privileged helper, to act on system folders
+- The privileged helper, to act on system folders (everything it does is noted in `/Library/Logs/PwareCleaner.log`)
 
 ## Building from source
 1. Install Rust (`rustup`), Node.js and Xcode's command line tools, and have an "Apple Development" signing identity (a free Apple account is enough: open Xcode › Settings › Accounts once).

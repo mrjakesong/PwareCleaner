@@ -251,7 +251,7 @@
       {/if}
     </div>
 
-    <div class="scroll" class:no-indicators={!scrollIndicators.value} role="list">
+    <div class={["scroll", { "no-indicators": !scrollIndicators.value }]} role="list">
       {#each visible as row (row.id)}
         <LaunchItemRow
           {row}

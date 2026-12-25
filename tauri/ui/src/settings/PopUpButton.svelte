@@ -33,7 +33,7 @@
   }
 </script>
 
-<button bind:this={button} class="popup" class:plain {disabled} onclick={open} aria-label={label} aria-haspopup="menu">
+<button bind:this={button} class={["popup", { plain }]} {disabled} onclick={open} aria-label={label} aria-haspopup="menu">
   <span>{current}</span>
   <Symbol name="chevron.up.chevron.down" size={9} />
 </button>

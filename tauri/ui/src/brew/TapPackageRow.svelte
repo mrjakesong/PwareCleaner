@@ -54,7 +54,7 @@
 </script>
 
 <div class="package">
-  <span class="icon" class:cask={isCask}>
+  <span class={["icon", { cask: isCask }]}>
     <Symbol name={isCask ? "shippingbox.fill" : "cube.fill"} size={12} weight="medium" />
   </span>
   <span class="name">{packageName}</span>

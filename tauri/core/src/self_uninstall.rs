@@ -7,7 +7,8 @@
 //!   (Library folders, the temporary and cache folders of macOS, the command line link): a
 //!   clone of the app's sources or a document that cites it is never taken;
 //! - the files only this app writes (its history, its logs, its Homebrew agent, the helper's
-//!   journal, the command line link when it leads to this copy) go too, so nothing is left.
+//!   journal and its log, the command line link when it leads to this copy) go too, so
+//!   nothing is left.
 
 /// The bundle identifier of this app.
 pub const OWN_IDENTIFIER: &str = "com.mrjakesong.PwareCleaner";
@@ -43,6 +44,7 @@ pub fn known_files(home: &str) -> Vec<String> {
         format!("{home}/Library/HTTPStorages/{OWN_IDENTIFIER}"),
         format!("{home}/Library/Saved Application State/{OWN_IDENTIFIER}.savedState"),
         "/Library/Application Support/PwareCleanerHelper".to_string(),
+        "/Library/Logs/PwareCleaner.log".to_string(),
     ]
 }
 

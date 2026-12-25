@@ -62,7 +62,7 @@
   }
 </script>
 
-<div class="row" class:disabled>
+<div class={["row", { disabled }]}>
   <Toggle
     mini
     checked={schedule.isEnabled}
@@ -71,7 +71,7 @@
     {disabled}
     onchange={ontoggle}
   />
-  <div class="frame" class:editing>
+  <div class={["frame", { editing }]}>
     <div class="box">
       <PopUpButton plain {disabled} value={schedule.frequency} options={frequencies} label={t("Schedule")} onchange={setFrequency} />
       <span class="divider"></span>

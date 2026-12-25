@@ -14,7 +14,7 @@
   const glass = $derived(getPref("settings.general.glass"));
 </script>
 
-<div class="cell" class:selected class:filled={selected && !glass}>
+<div class={["cell", { selected, filled: selected && !glass }]}>
   {#if multiSelect}
     <div class="tick">
       <CircleCheckbox checked={appState.externalPaths.includes(app.path)} label={app.name} ontoggle={() => toggleTicked(app)} />

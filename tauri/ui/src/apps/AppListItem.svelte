@@ -15,17 +15,17 @@
   const glass = $derived(getPref("settings.general.glass"));
 </script>
 
-<div class="item" class:selected class:filled={selected && !glass}>
+<div class={["item", { selected, filled: selected && !glass }]}>
   {#if multiSelect}
     <span class="tick">
       <CircleCheckbox checked={appState.externalPaths.includes(app.path)} label={app.name} ontoggle={() => toggleTicked(app)} />
     </span>
   {/if}
-  <button class="row" class:with-tick={multiSelect} onclick={() => toggleApp(app)}>
+  <button class={["row", { "with-tick": multiSelect }]} onclick={() => toggleApp(app)}>
     <img class="icon" src={iconURL(app.path, 30)} alt="" loading="lazy" draggable="false" />
     {#if minimal}
       <span class="name-line">
-        <span class="name" class:big={selected}>{app.name}</span>
+        <span class={["name", { big: selected }]}>{app.name}</span>
         {#if app.protection !== "none"}
           <span
             class="lock"
@@ -42,7 +42,7 @@
     {:else}
       <span class="details">
         <span class="name-line">
-          <span class="name" class:big={selected}>{app.name}</span>
+          <span class={["name", { big: selected }]}>{app.name}</span>
           {#if app.protection !== "none"}
             <span class="lock"><Symbol name="lock.fill" size={9} /></span>
           {/if}

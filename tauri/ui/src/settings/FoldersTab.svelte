@@ -77,7 +77,7 @@
 
 <div class="tab">
   <GroupBox title={t("Search these folders for applications")}>
-    <div class="list" class:target={dropTarget === "apps"} bind:this={appList}>
+    <div class={["list", { target: dropTarget === "apps" }]} bind:this={appList}>
       <div class="row header">
         <span class="caption">{t("Application Folder")}</span>
       </div>
@@ -111,7 +111,7 @@
   </GroupBox>
 
   <GroupBox title={t("Exclude these files and folders")}>
-    <div class="list" class:target={dropTarget === "exclusions"} bind:this={exclusionList}>
+    <div class={["list", { target: dropTarget === "exclusions" }]} bind:this={exclusionList}>
       {#if exclusions.length === 0}
         <div class="row"><span class="secondary callout">{t("No files or folders added")}</span></div>
       {:else}
@@ -125,15 +125,14 @@
         <div class="divider"></div>
       {/if}
       {#each exclusions as path, index (path)}
-        {@const orphans = folders.orphanExclusions.includes(path)}
-        {@const apps = folders.appExclusions.includes(path)}
+        {const orphans = $derived(folders.orphanExclusions.includes(path))}
+        {const apps = $derived(folders.appExclusions.includes(path))}
         <div class="row">
           <span class="path" title={path}>{path}</span>
           <span class="spacer"></span>
           <span class="column">
             <button
-              class="switch"
-              class:on={orphans}
+              class={["switch", { on: orphans }]}
               role="switch"
               aria-checked={orphans}
               aria-label={t("Exclude from orphaned file search")}
@@ -143,8 +142,7 @@
           </span>
           <span class="column">
             <button
-              class="switch"
-              class:on={apps}
+              class={["switch", { on: apps }]}
               role="switch"
               aria-checked={apps}
               aria-label={t("Exclude from app file search")}

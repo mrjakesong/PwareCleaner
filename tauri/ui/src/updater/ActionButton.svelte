@@ -27,7 +27,7 @@
   }
 </script>
 
-<div class="capsule {background}" class:disabled={primary.disabled}>
+<div class={[`capsule ${background}`, { disabled: primary.disabled }]}>
   <button class="primary {primary.color}" disabled={primary.disabled} onclick={primary.run}>{primary.title}</button>
   {#if secondary.length > 0}
     <span class="divider"></span>

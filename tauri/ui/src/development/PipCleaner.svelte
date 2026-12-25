@@ -186,12 +186,11 @@
         </button>
       {/if}
     </div>
-    <div class="list" class:no-indicators={!scrollIndicators}>
+    <div class={["list", { "no-indicators": !scrollIndicators }]}>
       {#each sorted as pkg (pkg.name)}
         <div class="package">
           <button
-            class="check"
-            class:checked={selected.has(pkg.name)}
+            class={["check", { checked: selected.has(pkg.name) }]}
             role="checkbox"
             aria-checked={selected.has(pkg.name)}
             aria-label={pkg.name}
