@@ -93,8 +93,8 @@ pub fn system_text(app: &tauri::AppHandle) -> String {
     let os = process.operatingSystemVersion();
     let version = app.package_info().version.to_string();
     let info = SystemInfo {
-        version: bundle_value("CFBundleShortVersionString").unwrap_or_else(|| version.clone()),
-        build: bundle_value("CFBundleVersion").unwrap_or(version),
+        version: bundle_value("CFBundleShortVersionString").unwrap_or(version),
+        build: crate::ui_settings::build().to_string(),
         bundle_identifier: bundle_value("CFBundleIdentifier").unwrap_or_else(|| "unknown".into()),
         arm: cfg!(target_arch = "aarch64"),
         memory_usage: resident_size().map_or_else(|| "unknown".to_string(), format_bytes),
@@ -304,6 +304,8 @@ pub async fn uninstall_self(app: tauri::AppHandle) -> Result<(), String> {
             pware_helper::log(&format!("Error unregistering the Homebrew agent: {error:?}"));
         }
 
+        // The logs go to the Trash too: nothing is written to them any more.
+        pware_helper::operations::stop();
         let done = crate::removal::remove_unrecorded(&paths, Some("PwareCleaner"), &settings.app_folders);
         if done.moved.is_empty() {
             return Err(done.error.unwrap_or_else(|| "Nothing was moved to the Trash".to_string()));

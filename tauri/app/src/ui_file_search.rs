@@ -112,10 +112,14 @@ struct FoundRows {
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Done {
     run: u64,
     count: usize,
     stopped: bool,
+    /// How many folders could not be read, and the first ones (`file_search::Unread`).
+    unread: usize,
+    unread_paths: Vec<String>,
 }
 
 const BATCH_TIME: Duration = Duration::from_millis(150);
@@ -148,8 +152,7 @@ pub fn start_file_search(
                 let _ = app.emit("file-search-found", FoundRows { run, rows: std::mem::take(batch) });
             }
         };
-        let search = Search { matcher: &matcher, options, inspector: &MacInspector, stop: &stop };
-        search.run(&root, &mut |found| {
+        let unread = Search::new(&matcher, options, &MacInspector, &stop).run(&root, &mut |found| {
             batch.push(row(found, &dates));
             count += 1;
             // The first item at once, for immediate feedback, as in Swift.
@@ -161,8 +164,9 @@ pub fn start_file_search(
         send(&mut batch);
         let stopped = stop.load(Ordering::Relaxed);
         pware_helper::log(&format!(
-            "File Search: {} with {count} found ({} ms)",
+            "File Search: {} with {count} found, {} folders unread ({} ms)",
             if stopped { "stopped" } else { "completed" },
+            unread.count,
             started.elapsed().as_millis()
         ));
         let state = app.state::<FileSearchScan>();
@@ -171,7 +175,7 @@ pub fn start_file_search(
             *current = None;
         }
         drop(current);
-        let _ = app.emit("file-search-done", Done { run, count, stopped });
+        let _ = app.emit("file-search-done", Done { run, count, stopped, unread: unread.count, unread_paths: unread.paths });
     });
     Ok(())
 }

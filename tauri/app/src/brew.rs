@@ -259,8 +259,10 @@ pub fn ask_password() -> i32 {
     // could point SUDO_ASKPASS here and get root without a prompt while the cache lasts.
     let own = executable_path(std::process::id() as i32).unwrap_or_else(|| UNKNOWN_PROCESS.to_string());
     let started_by_app = caller.is_started_by(&own);
+    let note = || pware_helper::operations::note("administrator password given to sudo", &[format!("asked by {}", caller.description())], None, Ok(""));
     if started_by_app {
         if let Some(cached) = crate::keychain::retrieve() {
+            note();
             println!("{cached}");
             return 0;
         }
@@ -269,6 +271,7 @@ pub fn ask_password() -> i32 {
     if started_by_app {
         crate::keychain::save(&password);
     }
+    note();
     println!("{password}");
     0
 }

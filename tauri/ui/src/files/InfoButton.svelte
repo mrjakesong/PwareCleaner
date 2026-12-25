@@ -3,6 +3,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Symbol from "../lib/Symbol.svelte";
+  import { closesOnEscape } from "../lib/escape";
 
   let {
     text,
@@ -40,7 +41,11 @@
       if (root && !root.contains(event.target as Node)) open = false;
     };
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    const forget = closesOnEscape(() => (open = false));
+    return () => {
+      document.removeEventListener("mousedown", close);
+      forget();
+    };
   });
 </script>
 

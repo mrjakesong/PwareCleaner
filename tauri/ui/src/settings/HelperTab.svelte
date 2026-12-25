@@ -14,16 +14,25 @@
   // Empty until whoami answers: the Swift placeholder "Command output will display here" was
   // English only.
   let output = $state("");
+  /** The logs of what was done with administrator rights, once there is one. */
+  let logs = $state<string[]>([]);
 
   async function whoami() {
     if (helper.installed) output = await api.helperWhoamiText();
   }
 
+  function findLogs() {
+    void api.administratorLogs().then((found) => (logs = found));
+  }
+
   onMount(() => {
     void refreshHelper().then(whoami);
+    findLogs();
     // Checked again each time the window comes back to the front (didBecomeActive).
     const listening = getCurrentWindow().onFocusChanged(({ payload: focused }) => {
-      if (focused) void refreshHelper().then(whoami);
+      if (!focused) return;
+      void refreshHelper().then(whoami);
+      findLogs();
     });
     return () => void listening.then((stop) => stop());
   });
@@ -62,6 +71,13 @@
           )}
         />
       </p>
+      {#if logs.length > 0}
+        <div class="row">
+          <span class="icon"><Symbol name="doc.text" size={15} /></span>
+          <span class="callout grow">{t("What is done with administrator rights is noted in a log")}</span>
+          <button class="capsule" onclick={() => logs.forEach((log) => void api.openPath(log))}>{t("View Log")}</button>
+        </div>
+      {/if}
     </div>
   </GroupBox>
 
@@ -102,6 +118,15 @@
   }
   .callout {
     font-size: var(--font-callout);
+  }
+  .capsule {
+    flex: none;
+    margin-left: 12px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--primary-text) 8%, transparent);
+    color: var(--accent);
+    font-size: var(--font-caption);
   }
   .divider {
     height: 1px;

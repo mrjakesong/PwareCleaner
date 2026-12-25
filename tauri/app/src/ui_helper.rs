@@ -185,6 +185,15 @@ pub async fn helper_whoami_text() -> String {
     .unwrap_or_default()
 }
 
+/// The logs of what was done with administrator rights, those that exist: by the helper, then
+/// behind the administrator password (`pware_helper::operations`).
+#[tauri::command]
+pub fn administrator_logs() -> Vec<String> {
+    use pware_helper::operations::{user_file, SYSTEM_FILE};
+    let home = std::env::var("HOME").unwrap_or_default();
+    [SYSTEM_FILE.to_string(), user_file(&home)].into_iter().filter(|p| std::path::Path::new(p).is_file()).collect()
+}
+
 /// "Nuclear Reset": `sfltool resetbtm` behind the administrator password. It clears every
 /// "Open at Login" and "Allow in the Background" entry; the window asks first.
 #[tauri::command]

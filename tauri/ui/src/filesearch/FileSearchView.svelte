@@ -15,6 +15,7 @@
   import { confirmedRemoval, isInside } from "../lib/removal";
   import { appState, loadVolumes } from "../state.svelte";
   import { updateUndoItems } from "../appMenu";
+  import InfoButton from "../files/InfoButton.svelte";
   import FilterChip from "./FilterChip.svelte";
   import FilterSheet from "./FilterSheet.svelte";
   import PathBar from "./PathBar.svelte";
@@ -61,6 +62,8 @@
   let dialog = $state<Exclude<FilterKind, "kind"> | null>(null);
   let folderSizes = $state.raw(new Map<string, number>());
   let sizeTexts = $state.raw(new Map<number, string>());
+  /** The folders the search could not read: how many, and the first ones. */
+  let unread = $state.raw<{ count: number; paths: string[] }>({ count: 0, paths: [] });
   /** Items removed from the list, brought back if Undo Removal puts them back. */
   let removedRows: SearchRow[] = [];
 
@@ -151,6 +154,7 @@
     asked.clear();
     folderSizes = new Map();
     editingPath = null;
+    unread = { count: 0, paths: [] };
     searching = true;
     hasSearched = true;
     startTime = Date.now();
@@ -195,6 +199,7 @@
     startTime = null;
     elapsed = 0;
     removedRows = [];
+    unread = { count: 0, paths: [] };
     filters = [];
     redraw(true);
   }
@@ -332,9 +337,11 @@
         all.push(...event.payload.rows);
         redraw();
       }),
-      await listen<{ run: number; count: number; stopped: boolean }>("file-search-done", (event) => {
+      await listen<{ run: number; count: number; stopped: boolean; unread: number; unreadPaths: string[] }>("file-search-done", (event) => {
         if (event.payload.run !== run) return;
         finish();
+        // The search passed over them in silence, "No results" included.
+        unread = { count: event.payload.unread, paths: event.payload.unreadPaths };
         if (!event.payload.stopped) consoleLine("File Search", `✓ File search completed - found ${event.payload.count} result(s)`);
       }),
     );
@@ -426,7 +433,26 @@
 
   {#if hasSearched || searching}
     <div class="stats">
-      <span class="count monospaced-digits">{t("%lld results", count)}</span>
+      <span class="count monospaced-digits">
+        {t("%lld results", count)}
+        {#if unread.count > 0}
+          <InfoButton
+            text={t("These folders could not be read: what they hold is missing from the results.")}
+            label={t("%lld folders could not be read", unread.count)}
+            warning
+          >
+            {#snippet extra()}
+              <div class="unread">
+                {#each unread.paths as path (path)}<div>{path}</div>{/each}
+                {#if unread.paths.length < unread.count}<div>…</div>{/if}
+              </div>
+              {#if appState.fullDiskAccess === false}
+                <button class="access" onclick={() => void api.openFullDiskAccessSettings()}>{t("Open Full Disk Access Settings")}</button>
+              {/if}
+            {/snippet}
+          </InfoButton>
+        {/if}
+      </span>
       <span class="spacer"></span>
       <button disabled={selectedRow === null} onclick={() => selectedRow && void api.openPath(selectedRow.path)}>
         <Symbol name="arrow.up.forward.app" size={11} />
@@ -585,7 +611,33 @@
     color: var(--secondary-text);
   }
   .stats .count {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
     width: 200px;
+  }
+  /* The sign of the button lines up with the text above it. */
+  .stats .count :global(.info) {
+    padding: 0;
+  }
+  .stats .count :global(.info .label) {
+    font-size: var(--font-caption);
+  }
+  .unread {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-self: stretch;
+    max-height: 180px;
+    overflow-y: auto;
+    font-size: var(--font-caption);
+    overflow-wrap: anywhere;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .stats .access {
+    color: var(--accent);
   }
   .stats .elapsed {
     width: 200px;

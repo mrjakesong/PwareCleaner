@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-administrator-logs"
+description = "Enables the administrator_logs command without any pre-configured scope."
+commands.allow = ["administrator_logs"]
+
+[[permission]]
+identifier = "deny-administrator-logs"
+description = "Denies the administrator_logs command without any pre-configured scope."
+commands.deny = ["administrator_logs"]

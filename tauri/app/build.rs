@@ -2,6 +2,7 @@
 // any command that a capability (capabilities/main.json) does not grant explicitly.
 fn main() {
     askpass_texts();
+    build_name();
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
         "services_status",
         "register_service",
@@ -169,6 +170,7 @@ fn main() {
         "remove_all_exclusions",
         "helper_state",
         "helper_whoami_text",
+        "administrator_logs",
         "reset_background_tasks",
         "reset_settings",
         "export_settings",
@@ -177,6 +179,35 @@ fn main() {
         "system_menu_titles",
     ])))
     .expect("failed to run tauri-build");
+}
+
+/// `PWARE_BUILD`: the commit these sources are at and its date ("6701548 2026-12-25"), with a
+/// "+" after the commit when a file of the repository was changed since. Empty without git
+/// (sources downloaded as an archive).
+fn build_name() {
+    let git = |arguments: &[&str]| {
+        // Without the optional locks, `status` leaves the index as it is: writing it would run
+        // this script again at every build.
+        let output = std::process::Command::new("git").arg("--no-optional-locks").args(arguments).output().ok()?;
+        output.status.success().then(|| String::from_utf8_lossy(&output.stdout).trim().to_string())
+    };
+    let commit = git(&["show", "-s", "--abbrev=7", "--format=%h", "HEAD"]);
+    let date = git(&["show", "-s", "--format=%cs", "HEAD"]);
+    let changed = git(&["status", "--porcelain", "--untracked-files=no"]).is_some_and(|files| !files.is_empty());
+    let build = match (commit, date) {
+        (Some(commit), Some(date)) => format!("{commit}{} {date}", if changed { "+" } else { "" }),
+        _ => String::new(),
+    };
+    println!("cargo:rustc-env=PWARE_BUILD={build}");
+    // Again after a commit, another branch, or a change of what the app is made of.
+    for file in ["HEAD", "logs/HEAD", "index"] {
+        if let Some(path) = git(&["rev-parse", "--git-path", file]).filter(|p| std::path::Path::new(p).exists()) {
+            println!("cargo:rerun-if-changed={path}");
+        }
+    }
+    for part in ["src", "capabilities", "Cargo.toml", "build.rs", "../core", "../helper", "../mac", "../sentinel", "../xpc", "../resources", "../ui/src", "../Cargo.lock"] {
+        println!("cargo:rerun-if-changed={part}");
+    }
 }
 
 /// The texts of the password dialog of `ask-password` (a process without the window, so

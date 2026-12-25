@@ -454,6 +454,7 @@ fn main() {
             ui_helper::helper_state,
             #[cfg(target_os = "macos")]
             ui_helper::helper_whoami_text,
+            ui_helper::administrator_logs,
             #[cfg(target_os = "macos")]
             ui_helper::reset_background_tasks,
             #[cfg(target_os = "macos")]

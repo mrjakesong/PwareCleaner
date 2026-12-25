@@ -728,6 +728,7 @@ export const api = {
   removeAllExclusions: () => invoke<FolderSettings>("remove_all_exclusions"),
   helperState: (action: "none" | "install" | "uninstall" = "none") => invoke<HelperState>("helper_state", { action }),
   helperWhoamiText: () => invoke<string>("helper_whoami_text"),
+  administratorLogs: () => invoke<string[]>("administrator_logs"),
   resetBackgroundTasks: () => invoke<HelperState>("reset_background_tasks"),
   openLoginItems: () => invoke<void>("open_login_items"),
   resetSettings: () => invoke<void>("reset_settings"),

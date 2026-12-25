@@ -136,11 +136,6 @@ fn make_cli_link(app: &tauri::AppHandle) -> Result<(), String> {
     crate::removal::run_with_admin_prompt(&command).map(|_| ())
 }
 
-/// Cancel in the password dialog of macOS (`userCanceledErr`): an answer, not a failure.
-fn cancelled(error: &str) -> bool {
-    error.contains("(-128)")
-}
-
 /// The command line link on or off (`manageSymlink`); taken away to the Trash. Answers whether
 /// it leads to this app; the window shows an error (it was only written to the log).
 #[tauri::command]
@@ -154,7 +149,7 @@ pub async fn set_cli_link(app: tauri::AppHandle, install: bool) -> Result<bool, 
             Ok(())
         };
         match done {
-            Err(error) if !cancelled(&error) => {
+            Err(error) if !crate::removal::cancelled(&error) => {
                 pware_helper::log(&format!("Command line link: {error}"));
                 Err(error)
             }
@@ -313,6 +308,16 @@ pub struct AboutInfo {
     pub bundle_path: String,
 }
 
+/// Which sources this app was built from: the commit and its date, "+" when files were changed
+/// since (see build.rs). Two builds of one version could not be told apart: the version was
+/// shown twice.
+pub fn build() -> &'static str {
+    match env!("PWARE_BUILD") {
+        "" => env!("CARGO_PKG_VERSION"),
+        build => build,
+    }
+}
+
 #[tauri::command]
 pub fn about_info(app: tauri::AppHandle) -> AboutInfo {
     let bundle = objc2_foundation::NSBundle::mainBundle();
@@ -325,7 +330,7 @@ pub fn about_info(app: tauri::AppHandle) -> AboutInfo {
     let version = app.package_info().version.to_string();
     AboutInfo {
         name: value("CFBundleName").unwrap_or_else(|| app.package_info().name.clone()),
-        build: value("CFBundleVersion").unwrap_or_else(|| version.clone()),
+        build: build().to_string(),
         version: value("CFBundleShortVersionString").unwrap_or(version),
         bundle_path: bundle.bundlePath().to_string(),
     }
@@ -333,7 +338,7 @@ pub fn about_info(app: tauri::AppHandle) -> AboutInfo {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::removal::cancelled;
 
     #[test]
     fn a_cancelled_password_is_not_a_failure() {

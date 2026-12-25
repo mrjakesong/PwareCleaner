@@ -171,6 +171,7 @@
     "allow-remove-all-exclusions",
     "allow-helper-state",
     "allow-helper-whoami-text",
+    "allow-administrator-logs",
     "allow-reset-background-tasks",
     "allow-reset-settings",
     "allow-export-settings",

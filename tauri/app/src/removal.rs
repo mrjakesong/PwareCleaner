@@ -254,10 +254,17 @@ fn execute_moves(
         return Err(format!("{prefix}: {TRASH_CLOSED} Nothing was moved."));
     }
     if from_command_line || !has_protected {
-        return move_in_process(moves, create, remove_empty).map_err(|e| format!("{prefix}: {e}"));
+        let moved = move_in_process(moves, create, remove_empty);
+        // The command line under sudo: this process has the rights itself.
+        if unsafe { libc::geteuid() } == 0 && !pware_helper::operations::took_the_log(&sources) {
+            let outcome = moved.as_ref().map(|()| "").map_err(String::as_str);
+            pware_helper::operations::note("move, command line", &pware_helper::operations::moves(&sources, &destinations), None, outcome);
+        }
+        return moved.map_err(|e| format!("{prefix}: {e}"));
     }
     if !helper || refused_other_volume {
-        return run_with_admin_prompt(&pware_core::trash::admin_move_script(moves, create, remove_empty)).map(|_| ()).map_err(|e| {
+        let items = pware_helper::operations::moves(&sources, &destinations);
+        return as_administrator("move", &items, &pware_core::trash::admin_move_script(moves, create, remove_empty)).map(|_| ()).map_err(|e| {
             let hint = if is_restore && e.contains("Operation not permitted") { format!("\n{TRASH_CLOSED}") } else { String::new() };
             format!("{prefix}: {e}{hint}")
         });
@@ -295,6 +302,26 @@ pub fn shq(value: &str) -> String {
 /// reported the status of the last one, so a move that failed before a successful `rmdir`
 /// counted as done.
 pub fn run_with_admin_prompt(command: &str) -> Result<String, String> {
+    as_administrator("command", &[command.to_string()], command)
+}
+
+/// The same, noted in the log of what is done with administrator rights as `operation` on
+/// these items (`pware_helper::operations`). A dialog that was cancelled ran nothing.
+fn as_administrator(operation: &str, details: &[String], command: &str) -> Result<String, String> {
+    let done = behind_the_password(command);
+    if !matches!(&done, Err(error) if cancelled(error)) {
+        let outcome = done.as_ref().map(|_| "").map_err(String::as_str);
+        pware_helper::operations::note(&format!("{operation}, administrator password"), details, None, outcome);
+    }
+    done
+}
+
+/// Cancel in the password dialog of macOS (`userCanceledErr`): an answer, not a failure.
+pub fn cancelled(error: &str) -> bool {
+    error.contains("(-128)")
+}
+
+fn behind_the_password(command: &str) -> Result<String, String> {
     let shell = format!("PATH=/usr/bin:/bin:/usr/sbin:/sbin; export PATH; {{ {command} ; }} 2>&1");
     let script = format!("do shell script {} with administrator privileges", applescript_string(&shell));
     let output = std::process::Command::new("/usr/bin/osascript")

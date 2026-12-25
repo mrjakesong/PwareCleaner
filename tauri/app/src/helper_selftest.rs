@@ -341,9 +341,9 @@ pub fn run_removal() -> Value {
         format!("exit {code}, {} item(s)", record.as_ref().map_or(0, |r| r.file_count)),
     );
     if let Some(record) = record {
-        let back = crate::removal::restore(&record.file_pairs, false);
-        report.check("the fake app is put back", back.is_ok() && exists(&app), format!("{back:?}"));
-        if back.is_err() {
+        let code = crate::cli::run(&["undo".into()]);
+        report.check("undo puts the fake app back", code == 0 && exists(&app), format!("exit {code}"));
+        if code != 0 {
             forget_left_in_trash(&mut report, &home, &record.bundle_folder_path);
         }
     }
