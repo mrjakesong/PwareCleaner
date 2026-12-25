@@ -30,6 +30,46 @@ fn exists(path: &str) -> bool {
     std::fs::symlink_metadata(path).is_ok()
 }
 
+/// Removes the folder of a test. macOS registers the apps it sees: a fake one would stay in the
+/// list of the installed apps (LaunchServices) after its folder is gone.
+fn remove_scratch(scratch: &str) -> std::io::Result<()> {
+    const LSREGISTER: &str =
+        "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
+    let apps = std::fs::read_dir(scratch)?.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "app"));
+    for app in apps {
+        // It fails for an app that is not registered, which is what is wanted.
+        let _ = std::process::Command::new(LSREGISTER).arg("-u").arg(app).output();
+    }
+    std::fs::remove_dir_all(scratch)
+}
+
+/// Runs a command of the command line without its texts: `--test` prints its report, alone.
+fn quietly(command: &[String]) -> i32 {
+    use std::io::Write;
+    let _ = std::io::stdout().flush();
+    unsafe {
+        let kept = [1, 2].map(|fd| (fd, libc::dup(fd)));
+        let null = libc::open(c"/dev/null".as_ptr(), libc::O_WRONLY);
+        for (fd, copy) in kept {
+            if null >= 0 && copy >= 0 {
+                libc::dup2(null, fd);
+            }
+        }
+        let code = crate::cli::run(command);
+        let _ = std::io::stdout().flush();
+        for (fd, copy) in kept {
+            if copy >= 0 {
+                libc::dup2(copy, fd);
+                libc::close(copy);
+            }
+        }
+        if null >= 0 {
+            libc::close(null);
+        }
+        code
+    }
+}
+
 /// A fake universal binary: an Intel slice of 96 bytes, then a slice for this Mac of 64.
 fn fat_binary() -> (Vec<u8>, Vec<u8>) {
     let native: u32 = if cfg!(target_arch = "aarch64") { 0x0100_000C } else { 0x0100_0007 };
@@ -181,7 +221,7 @@ pub fn run() -> Value {
         Err(error) => report.check("thinning a fake app", false, error),
     }
 
-    let removed = std::fs::remove_dir_all(&scratch);
+    let removed = remove_scratch(&scratch);
     report.check("scratch folder removed", removed.is_ok() && !exists(&trash_folder), format!("{removed:?}"));
     json!({ "passed": report.passed, "checks": report.checks })
 }
@@ -246,7 +286,7 @@ pub fn run_sentinel() -> Value {
     }
     report.check("stop and start received", log.contains("received stop notification") && log.contains("received start notification"), "");
 
-    let removed = std::fs::remove_dir_all(&scratch);
+    let removed = remove_scratch(&scratch);
     report.check("scratch folder removed", removed.is_ok() && !exists(&trash_folder), format!("{removed:?}"));
     json!({ "passed": report.passed, "checks": report.checks })
 }
@@ -332,7 +372,7 @@ pub fn run_removal() -> Value {
         format!("{app}/Contents/Info.plist"),
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>com.example.zqxselftest</string><key>CFBundleName</key><string>Zqxselftest</string></dict></plist>\n",
     );
-    let code = crate::cli::run(&["uninstall-all".into(), app.clone(), "--force".into()]);
+    let code = quietly(&["uninstall-all".into(), app.clone(), "--force".into()]);
     let history = History::load(crate::removal::history_file(&home), &exists);
     let record = history.records().first().filter(|r| r.app_name == "Zqxselftest").cloned();
     report.check(
@@ -341,7 +381,7 @@ pub fn run_removal() -> Value {
         format!("exit {code}, {} item(s)", record.as_ref().map_or(0, |r| r.file_count)),
     );
     if let Some(record) = record {
-        let code = crate::cli::run(&["undo".into()]);
+        let code = quietly(&["undo".into()]);
         report.check("undo puts the fake app back", code == 0 && exists(&app), format!("exit {code}"));
         if code != 0 {
             forget_left_in_trash(&mut report, &home, &record.bundle_folder_path);
@@ -350,7 +390,7 @@ pub fn run_removal() -> Value {
 
     let unlocked = std::ffi::CString::new(format!("{scratch}/locked.txt")).unwrap_or_default();
     unsafe { libc::chflags(unlocked.as_ptr(), 0) };
-    let removed = std::fs::remove_dir_all(&scratch);
+    let removed = remove_scratch(&scratch);
     report.check("scratch folder removed", removed.is_ok(), format!("{removed:?}"));
     json!({ "passed": report.passed, "checks": report.checks })
 }
