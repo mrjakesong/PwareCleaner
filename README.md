@@ -17,7 +17,7 @@ A free Mac app cleaner by Jake Song: it removes apps with every file they leave 
 ## Requirements
 - macOS 14 or later (tested on macOS 27.3 Golden Gate)
 - Full Disk Access, to search every folder
-- The privileged helper, to act on system folders
+- The privileged helper, to act on system folders (everything it does is noted in `/Library/Logs/PwareCleaner.log`)
 
 ## Building from source
 1. Install Rust (`rustup`), Node.js and Xcode's command line tools, and have an "Apple Development" signing identity (a free Apple account is enough: open Xcode › Settings › Accounts once).
