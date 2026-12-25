@@ -150,6 +150,18 @@ pub fn sorted_apps<S: AsRef<str>>(folders: &[S], include_restricted: bool, own_n
     apps
 }
 
+/// The size of the apps of the list that have none, measured: those Spotlight does not know
+/// (an app just put back from the Trash, a folder it does not index) are read from their
+/// bundle, and the window showed them without a size until Spotlight had read them. A Steam
+/// game keeps none: its launcher is not the game.
+pub fn measure_missing_sizes(apps: &mut [AppInfo], system: &dyn AppSystem) {
+    for app in apps.iter_mut().filter(|a| a.bundle_size == 0 && !a.steam) {
+        // An iOS app read from its bundle is listed under its inner one: the whole app counts.
+        let outer = app.path.rsplitn(3, '/').nth(2).filter(|outer| app.wrapped && is_wrapped(outer));
+        app.bundle_size = system.size_on_disk(outer.unwrap_or(&app.path));
+    }
+}
+
 /// Names compare without regard to case. (The Swift app also wrote Chinese names in pinyin
 /// for the order; not done here yet.)
 pub fn sort_key(name: &str) -> String {

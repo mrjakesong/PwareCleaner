@@ -77,6 +77,7 @@ pub async fn list_apps(include_macos: bool) -> Vec<AppRow> {
         let listed: std::collections::HashSet<String> = apps.iter().map(|a| a.path.clone()).collect();
         apps.extend(app_list::sorted_apps(&folders, true, OWN_NAME, &home, &MacSystem).into_iter().filter(|a| !listed.contains(&a.path)));
     }
+    app_list::measure_missing_sizes(&mut apps, &MacSystem);
     pware_helper::log(&format!("Apps: {} listed from {}", apps.len(), settings.app_folders.join(", ")));
     apps.into_iter().map(|app| row(app, &settings.protected_apps)).collect()
 }

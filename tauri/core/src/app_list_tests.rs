@@ -44,6 +44,7 @@ struct FakeSystem {
     metadata: HashMap<String, Metadata>,
     signing: HashMap<String, Signing>,
     localized: HashMap<String, String>,
+    sizes: HashMap<String, i64>,
 }
 
 impl AppSystem for FakeSystem {
@@ -56,8 +57,8 @@ impl AppSystem for FakeSystem {
     fn localized_name(&self, path: &str) -> Option<String> {
         self.localized.get(path).cloned()
     }
-    fn size_on_disk(&self, _: &str) -> i64 {
-        42
+    fn size_on_disk(&self, path: &str) -> i64 {
+        self.sizes.get(path).copied().unwrap_or(42)
     }
 }
 
@@ -153,6 +154,40 @@ fn steam_launchers_point_to_their_game() {
     assert_eq!(app.path, launcher);
     assert_eq!(app.app_name, "Helltaker");
     assert_eq!(app.bundle_identifier, "com.no.bundleid");
+}
+
+// Seen on the Mac: an app put back by Undo Removal was listed without a size until the next
+// refresh, Spotlight not having read it yet.
+#[test]
+fn apps_spotlight_does_not_know_get_their_size_measured() {
+    let f = Folder::new("sizes");
+    let home = f.path("home");
+    let plain = f.app("home/Applications/Plain.app", &[("CFBundleIdentifier", s("org.plain"))]);
+    let known = f.app("home/Applications/Known.app", &[("CFBundleShortVersionString", s("1.0"))]);
+    let outer = f.path("home/Applications/Game.app");
+    f.app("home/Applications/Game.app/Wrapper/GameInner.app", &[("CFBundleIdentifier", s("com.game.ios"))]);
+    let launcher = format!("{home}/Applications/helltaker.app");
+    fs::create_dir_all(format!("{launcher}/Contents/MacOS")).unwrap();
+    f.app("home/Library/Application Support/Steam/steamapps/common/helltaker/Helltaker.app", &[("CFBundleShortVersionString", s("1.0"))]);
+    let mut system = FakeSystem::default();
+    system.metadata.insert(
+        known.clone(),
+        Metadata { display_name: Some("Known".into()), bundle_identifier: Some("org.known".into()), logical_size: Some(7), ..Default::default() },
+    );
+    system.sizes.insert(outer.clone(), 1000);
+
+    let mut apps = sorted_apps(&[f.path("home/Applications")], false, "PwareCleaner", &home, &system);
+    let sizes = |apps: &[AppInfo]| apps.iter().map(|a| (a.app_name.clone(), a.bundle_size)).collect::<Vec<_>>();
+    let named = |list: &[(&str, i64)]| list.iter().map(|(n, s)| (n.to_string(), *s)).collect::<Vec<_>>();
+    assert_eq!(sizes(&apps), named(&[("Game", 0), ("Helltaker", 0), ("Known", 7), ("Plain", 0)]), "read from the bundle: no size");
+
+    measure_missing_sizes(&mut apps, &system);
+    assert_eq!(
+        sizes(&apps),
+        named(&[("Game", 1000), ("Helltaker", 0), ("Known", 7), ("Plain", 42)]),
+        "measured, the outer bundle for an iOS app; Spotlight's size is kept, a Steam launcher has none"
+    );
+    assert_eq!(apps[3].path, plain);
 }
 
 #[test]
